@@ -93,7 +93,7 @@ namespace FluentDocker.Drivers.Docker.Cli
         return "";
 
       var sb = new StringBuilder();
-      sb.Append($"-H {context.Host}");
+      sb.Append($"-H {QuoteArgumentIfNeeded(context.Host)}");
 
       if (!string.IsNullOrEmpty(context.CertificatePath))
       {
@@ -107,7 +107,7 @@ namespace FluentDocker.Drivers.Docker.Cli
         else
           sb.Append(" --tls");
 
-        sb.Append($" --tlscacert {caCert} --tlscert {cert} --tlskey {key}");
+        sb.Append($" --tlscacert {QuoteArgumentIfNeeded(caCert)} --tlscert {QuoteArgumentIfNeeded(cert)} --tlskey {QuoteArgumentIfNeeded(key)}");
       }
 
       return sb.ToString();
@@ -416,8 +416,8 @@ namespace FluentDocker.Drivers.Docker.Cli
     {
       return sudo switch
       {
-        SudoMechanism.NoPassword => ("sudo", $"{binaryPath} {arguments}", null),
-        SudoMechanism.Password => ("sudo", $"-S {binaryPath} {arguments}", sudoPassword),
+        SudoMechanism.NoPassword => ("sudo", $"{QuoteArgumentIfNeeded(binaryPath)} {arguments}", null),
+        SudoMechanism.Password => ("sudo", $"-S {QuoteArgumentIfNeeded(binaryPath)} {arguments}", sudoPassword),
         _ => (binaryPath, arguments, null)
       };
     }
@@ -445,25 +445,8 @@ namespace FluentDocker.Drivers.Docker.Cli
 
     #region Argument Quoting
 
-    private static readonly System.Buffers.SearchValues<char> ShellMetaCharacters =
-        System.Buffers.SearchValues.Create([' ', '\t', ';', '&', '|', '>', '<', '"', '\'', '$', '`', '!', '*', '?']);
-
-    /// <summary>
-    /// Quotes a command-line argument if it contains shell metacharacters or whitespace.
-    /// Escapes backslashes and double quotes within the argument.
-    /// </summary>
-    protected static string QuoteArgumentIfNeeded(string argument)
-    {
-      if (string.IsNullOrEmpty(argument))
-        return "\"\"";
-
-      var needsQuoting = argument.AsSpan().IndexOfAny(ShellMetaCharacters) >= 0;
-      if (!needsQuoting)
-        return argument;
-
-      var escaped = argument.Replace("\\", "\\\\").Replace("\"", "\\\"");
-      return $"\"{escaped}\"";
-    }
+    /// <summary>Encodes one argument for the CLI process.</summary>
+    protected static string QuoteArgumentIfNeeded(string argument) => CliArgument.Quote(argument);
 
     #endregion
   }

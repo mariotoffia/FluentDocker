@@ -12,8 +12,6 @@ namespace FluentDocker.Tests.CoreTests.Driver.Docker
   /// <summary>
   /// Unit tests for DockerCliContainerDriver: QuoteArgumentIfNeeded
   /// and CreateAsync/RunAsync arg-building patterns.
-  /// Arg building is inline in CreateAsync/RunAsync, so tests replicate
-  /// the construction logic using QuoteArgumentIfNeeded via reflection.
   /// </summary>
   [Trait("Category", "Unit")]
   public partial class DockerCliContainerDriverTests
@@ -47,7 +45,7 @@ namespace FluentDocker.Tests.CoreTests.Driver.Docker
     [Fact]
     public void QuoteArgumentIfNeeded_WithBackslashesAndSpaces_Escapes()
     {
-      Assert.Equal("\"C:\\\\Program Files\\\\Docker\"",
+      Assert.Equal("\"C:\\Program Files\\Docker\"",
           Quote(@"C:\Program Files\Docker"));
     }
 
@@ -312,59 +310,14 @@ namespace FluentDocker.Tests.CoreTests.Driver.Docker
       return (string)method.Invoke(null, [arg]);
     }
 
-    /// <summary>
-    /// Replicates CreateAsync arg-construction logic for testing.
-    /// </summary>
-    internal static string BuildCreateArgs(ContainerCreateConfig config)
+    internal static string BuildCreateArgs(ContainerCreateConfig config) => $"create {ContainerArguments(config)}";
+
+    private static string ContainerArguments(ContainerCreateConfig config)
     {
-      var args = new List<string> { "create" };
-      if (!string.IsNullOrEmpty(config.Name))
-        args.Add($"--name {Quote(config.Name)}");
-      if (config.Environment != null)
-        foreach (var env in config.Environment)
-          args.Add($"-e {Quote($"{env.Key}={env.Value}")}");
-      if (config.PortBindings != null)
-        foreach (var port in config.PortBindings)
-          args.Add($"-p {Quote($"{port.Value}:{port.Key}")}");
-      if (config.Volumes != null)
-        foreach (var vol in config.Volumes)
-          args.Add($"-v {Quote($"{vol.Key}:{vol.Value}")}");
-      if (!string.IsNullOrEmpty(config.NetworkMode))
-        args.Add($"--network {Quote(config.NetworkMode)}");
-      if (config.Networks != null)
-        foreach (var net in config.Networks)
-          args.Add($"--network {Quote(net)}");
-      if (config.Labels != null)
-        foreach (var lbl in config.Labels)
-          args.Add($"--label {Quote($"{lbl.Key}={lbl.Value}")}");
-      if (!string.IsNullOrEmpty(config.WorkingDirectory))
-        args.Add($"-w {Quote(config.WorkingDirectory)}");
-      if (!string.IsNullOrEmpty(config.User))
-        args.Add($"-u {Quote(config.User)}");
-      if (!string.IsNullOrEmpty(config.RestartPolicy))
-        args.Add($"--restart {Quote(config.RestartPolicy)}");
-      if (!string.IsNullOrEmpty(config.Hostname))
-        args.Add($"--hostname {Quote(config.Hostname)}");
-      if (!string.IsNullOrEmpty(config.Ipv4Address))
-        args.Add($"--ip {Quote(config.Ipv4Address)}");
-      if (!string.IsNullOrEmpty(config.Ipv6Address))
-        args.Add($"--ip6 {Quote(config.Ipv6Address)}");
-      if (config.MemoryLimit.HasValue)
-        args.Add($"--memory {config.MemoryLimit.Value}");
-      if (config.CpuShares.HasValue)
-        args.Add($"--cpu-shares {config.CpuShares.Value}");
-      if (config.Privileged)
-        args.Add("--privileged");
-      if (config.AutoRemove)
-        args.Add("--rm");
-      if (config.Links != null)
-        foreach (var link in config.Links)
-          args.Add($"--link {Quote(link)}");
-      args.Add(Quote(config.Image));
-      if (config.Command is { Length: > 0 })
-        foreach (var c in config.Command)
-          args.Add(Quote(c));
-      return string.Join(" ", args);
+      var method = typeof(DockerCliContainerDriver).GetMethod("BuildContainerArguments",
+          BindingFlags.Static | BindingFlags.NonPublic);
+      Assert.NotNull(method);
+      return (string)method.Invoke(null, [config]);
     }
 
     #endregion

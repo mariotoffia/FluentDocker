@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Docker CLI container creation and execution now honor the same configuration, including tmpfs mounts, entrypoint arguments, terminal flags and network-specific aliases. Windows paths and environment values retain their literal backslashes.
+- Docker CLI health checks map `CMD-SHELL` to `--health-cmd` and `NONE` to `--no-healthcheck`. Both `CreateAsync` and `RunAsync` now report an error for an exec-form `CMD` health check. Use the Docker API driver when the health command requires exec semantics.
+
 ## [3.1.0] - 2026-06-04
 
 ### Added
