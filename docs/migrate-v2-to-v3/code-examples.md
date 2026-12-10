@@ -122,6 +122,16 @@ var db = results.Containers.First();
 - `WithEnvironment("KEY=VALUE")` is still supported in v3 but you can also use the two-argument overload `WithEnvironment("KEY", "VALUE")` for clarity.
 - All configuration sits inside the `UseContainer(c => { ... })` lambda.
 
+Pass the environment value directly when migrating v2 code that used quotes to
+group a CLI argument. Both overloads preserve spaces, equals signs and semicolons.
+The single-string overload splits at the first `=`. Include quotation marks only
+when the application should receive them as part of the value.
+
+```csharp
+.WithEnvironment("DB", @"Server=.\INSTANCE;Initial Catalog=Db")
+.WithEnvironment(@"ALT_DB=Server=.\INSTANCE;Initial Catalog=Db")
+```
+
 ---
 
 ## 3. Multiple Containers with Network

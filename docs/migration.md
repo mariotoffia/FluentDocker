@@ -107,6 +107,18 @@ using var results = new Builder()
 var container = results.Containers.First();
 ```
 
+### Environment values
+
+Pass the environment value directly when migrating v2 code that used quotes to
+group a CLI argument. Both overloads preserve spaces, equals signs and semicolons.
+The single-string overload splits at the first `=`. Include quotation marks only
+when the application should receive them as part of the value.
+
+```csharp
+.WithEnvironment("DB", @"Server=.\INSTANCE;Initial Catalog=Db")
+.WithEnvironment(@"ALT_DB=Server=.\INSTANCE;Initial Catalog=Db")
+```
+
 ### Network Builder
 
 ```csharp
