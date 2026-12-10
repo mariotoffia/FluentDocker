@@ -18,6 +18,7 @@ namespace FluentDocker.Tests.Integration.DockerApiDriver
     // ---------------------------------------------------------------
 
     [Fact]
+    [Trait("Category", "WindowsEngineSmoke")]
     public async Task System_Ping_ReturnsSuccess()
     {
       var result = await SystemDriver.PingAsync(Context, cancellationToken: TestContext.Current.CancellationToken);
@@ -47,6 +48,7 @@ namespace FluentDocker.Tests.Integration.DockerApiDriver
     }
 
     [Fact]
+    [Trait("Category", "WindowsEngineSmoke")]
     public async Task System_GetInfo_ReturnsOsType()
     {
       var result = await SystemDriver.GetInfoAsync(Context, cancellationToken: TestContext.Current.CancellationToken);
@@ -57,6 +59,7 @@ namespace FluentDocker.Tests.Integration.DockerApiDriver
     }
 
     [Fact]
+    [Trait("Category", "WindowsEngineSmoke")]
     public async Task System_GetVersion_ReturnsServerVersion()
     {
       var result = await SystemDriver.GetVersionAsync(Context, cancellationToken: TestContext.Current.CancellationToken);
@@ -277,6 +280,7 @@ namespace FluentDocker.Tests.Integration.DockerApiDriver
     // ---------------------------------------------------------------
 
     [Fact]
+    [Trait("Category", "WindowsEngineSmoke")]
     public async Task Volume_CreateAndRemove()
     {
       var name = UniqueName("vol");

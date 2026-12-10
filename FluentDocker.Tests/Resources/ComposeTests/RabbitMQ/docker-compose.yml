@@ -4,6 +4,6 @@ services:
     ports:
       - "5672:5672"
     healthcheck:
-      test: ["CMD", "nc", "-vn", "127.0.0.1", "5672"]
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
       interval: 2s
       retries: 30

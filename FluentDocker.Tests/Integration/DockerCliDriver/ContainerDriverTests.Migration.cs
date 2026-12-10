@@ -9,6 +9,7 @@ namespace FluentDocker.Tests.Integration.DockerCliDriver
   public partial class ContainerDriverTests
   {
     [Fact]
+    [Trait("Category", "WindowsEngineSmoke")]
     public async Task Kill_MissingContainerReturnsNotFound()
     {
       var name = $"fd-missing-{Guid.NewGuid():N}";
