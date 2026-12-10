@@ -68,6 +68,7 @@ namespace FluentDocker.Model.Kernel
         try
         {
           Task task;
+
           if (rollback && service is Services.Impl.ContainerService container)
           {
             if (container.IsReused)

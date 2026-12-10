@@ -63,6 +63,7 @@ namespace FluentDocker.Builders
 
       PreparedDockerfileName = null;
       PreparedDockerfilePath = null;
+
       await CopyToWorkDirAsync(_workingFolder).ConfigureAwait(false);
       RenderDockerfile(_workingFolder);
       return _workingFolder;
@@ -89,7 +90,9 @@ namespace FluentDocker.Builders
       var fullContext = Path.GetFullPath(context);
       var fullDockerfile = Path.GetFullPath(dockerfilePath);
       var relative = Path.GetRelativePath(fullContext, fullDockerfile);
-      if (relative == ".." || Path.IsPathRooted(relative) ||
+
+      if (relative == ".." ||
+          Path.IsPathRooted(relative) ||
           relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
         throw new FluentDockerException(
             $"The Dockerfile '{fullDockerfile}' must reside inside the build context '{fullContext}'.");

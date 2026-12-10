@@ -94,6 +94,7 @@ namespace FluentDocker.Testing.Core
         CancellationToken cancellationToken = default)
     {
       cancellationToken.ThrowIfCancellationRequested();
+
       var result = new CleanupResult();
       var context = new DriverContext(driverId);
 
@@ -121,6 +122,7 @@ namespace FluentDocker.Testing.Core
       };
 
       var listResult = await driver.ListAsync(context, filter, cancellationToken).ConfigureAwait(false);
+
       await SweepAsync(listResult, "container", item => item.Id, item => item.Config?.Labels,
           id => driver.InspectAsync(context, id, cancellationToken),
           id => driver.RemoveAsync(context, id, true, false, cancellationToken),
@@ -141,6 +143,7 @@ namespace FluentDocker.Testing.Core
       };
 
       var listResult = await driver.ListAsync(context, filter, cancellationToken).ConfigureAwait(false);
+
       await SweepAsync(listResult, "network", item => item.Id, item => item.Labels,
           id => driver.InspectAsync(context, id, cancellationToken),
           id => driver.RemoveAsync(context, id, cancellationToken),
@@ -161,6 +164,7 @@ namespace FluentDocker.Testing.Core
       };
 
       var listResult = await driver.ListAsync(context, filter, cancellationToken).ConfigureAwait(false);
+
       await SweepAsync(listResult, "volume", item => item.Name, item => item.Labels,
           id => driver.InspectAsync(context, id, cancellationToken),
           id => driver.RemoveAsync(context, id, true, cancellationToken),
@@ -168,12 +172,19 @@ namespace FluentDocker.Testing.Core
     }
 
     private static async Task SweepAsync<T>(
-        CommandResponse<IList<T>> list, string kind, Func<T, string> identifier,
-        Func<T, IDictionary<string, string>> getLabels, Func<string, Task<CommandResponse<T>>> inspect,
-        Func<string, Task<CommandResponse<Unit>>> remove, Action countRemoval,
-        string currentSessionId, CleanupResult result, CancellationToken cancellationToken) where T : class
+        CommandResponse<IList<T>> list,
+        string kind,
+        Func<T, string> identifier,
+        Func<T, IDictionary<string, string>> getLabels,
+        Func<string, Task<CommandResponse<T>>> inspect,
+        Func<string, Task<CommandResponse<Unit>>> remove,
+        Action countRemoval,
+        string currentSessionId,
+        CleanupResult result,
+        CancellationToken cancellationToken) where T : class
     {
       cancellationToken.ThrowIfCancellationRequested();
+
       if (!list.Success)
       {
         result.Errors.Add($"Failed to list {kind}s: {list.Error}");
@@ -183,6 +194,7 @@ namespace FluentDocker.Testing.Core
       foreach (var item in list.Data ?? Enumerable.Empty<T>())
       {
         cancellationToken.ThrowIfCancellationRequested();
+
         var id = item == null ? null : identifier(item);
         if (string.IsNullOrWhiteSpace(id))
           continue;
@@ -195,6 +207,7 @@ namespace FluentDocker.Testing.Core
           {
             var details = await inspect(id).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
+
             if (!details.Success)
             {
               result.Errors.Add($"Failed to inspect {kind} {id}: {details.Error}");
@@ -204,13 +217,15 @@ namespace FluentDocker.Testing.Core
             labels = details.Data == null ? null : getLabels(details.Data);
           }
 
-          if (!HasOwnershipData(labels, currentSessionId) || labels[SessionLabel.ManagedKey] != "true" ||
+          if (!HasOwnershipData(labels, currentSessionId) ||
+              labels[SessionLabel.ManagedKey] != "true" ||
               (currentSessionId != null && labels[SessionLabel.Key] == currentSessionId))
             continue;
 
           operation = "remove";
           var response = await remove(id).ConfigureAwait(false);
           cancellationToken.ThrowIfCancellationRequested();
+
           if (response.Success)
             countRemoval();
           else
@@ -224,7 +239,8 @@ namespace FluentDocker.Testing.Core
     }
 
     private static bool HasOwnershipData(IDictionary<string, string> labels, string currentSessionId) =>
-        labels != null && labels is not LabelsConverter.DisplayLabels &&
+        labels != null &&
+        labels is not LabelsConverter.DisplayLabels &&
         labels.ContainsKey(SessionLabel.ManagedKey) &&
         (currentSessionId == null ||
          (labels.TryGetValue(SessionLabel.Key, out var session) && !string.IsNullOrWhiteSpace(session)));

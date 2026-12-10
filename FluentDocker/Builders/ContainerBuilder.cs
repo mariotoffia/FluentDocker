@@ -370,6 +370,7 @@ namespace FluentDocker.Builders
     {
       _pendingService = null;
       Validate();
+
       var driver = _kernel.SysCtl<Drivers.IContainerDriver>(_driverId);
       var imageDriver = _kernel.SysCtl<Drivers.IImageDriver>(_driverId);
       var context = new DriverContext(_driverId);
@@ -386,12 +387,16 @@ namespace FluentDocker.Builders
                 _kernel, _driverId, existing, _image, _name,
                 !_keepRunning, !_keepContainer,
                 _deleteVolumeOnDispose, _deleteNamedVolumeOnDispose,
-                _customResolver, _lifecycleHooks) { IsReused = true };
+                _customResolver, _lifecycleHooks)
+            {
+              IsReused = true
+            };
 
             var inspected = await reuseService.InspectAsync(cancellationToken).ConfigureAwait(false);
             if (inspected?.State == null)
               throw new DriverException($"Inspection returned no state for container '{existing}'",
                   ErrorCodes.Container.InspectFailed);
+
             if (!inspected.State.Running)
               await reuseService.StartAsync(cancellationToken).ConfigureAwait(false);
 
@@ -479,6 +484,7 @@ namespace FluentDocker.Builders
       catch (Exception ex)
       {
         _logger.LogError(ex, "Container build failed");
+
         // Container was created (and possibly started). Force-remove to prevent leaks.
         // Use a bounded timeout so cleanup cannot hang indefinitely when the daemon is unhealthy.
         try
@@ -486,7 +492,11 @@ namespace FluentDocker.Builders
           using var cleanupCts = new CancellationTokenSource(TimeSpan.FromSeconds(120));
           await service.RemoveAfterFailedBuildAsync(cleanupCts.Token).ConfigureAwait(false);
         }
-        catch { /* best effort cleanup */ }
+        catch
+        {
+          /* best effort cleanup */
+        }
+
         throw;
       }
 

@@ -163,6 +163,7 @@ namespace FluentDocker.Drivers.Docker.Api.Components
         409 => ErrorCodes.Container.InvalidState,
         _ => MapHttpErrorCode(result.StatusCode)
       };
+
       return CommandResponse<Unit>.Fail(result.ErrorMessage, code,
           CreateErrorContext($"POST /containers/{containerId}/kill", result.StatusCode, result.ResponseBody),
           result.StatusCode);

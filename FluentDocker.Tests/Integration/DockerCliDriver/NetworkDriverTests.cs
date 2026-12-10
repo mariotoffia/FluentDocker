@@ -19,21 +19,28 @@ namespace FluentDocker.Tests.Integration.DockerCliDriver
     {
       var ct = TestContext.Current.CancellationToken;
       var name = $"fd-network-{Guid.NewGuid():N}";
-      var owner = await new FluentDocker.Builders.Builder().WithinDriver(DriverId, Kernel)
-          .UseNetwork(n => n.WithName(name).RemoveOnDispose()).BuildAsync(cancellationToken: ct);
+
+      var owner = await new FluentDocker.Builders.Builder()
+          .WithinDriver(DriverId, Kernel)
+          .UseNetwork(n => n.WithName(name).RemoveOnDispose())
+          .BuildAsync(cancellationToken: ct);
       var ownedId = Assert.IsAssignableFrom<FluentDocker.Services.INetworkService>(Assert.Single(owner.All)).Id;
+
       try
       {
         await using (owner)
         {
           var list = await NetworkDriver.ListAsync(Context, cancellationToken: ct);
           Assert.True(list.Success, list.Error);
+
           var listed = Assert.Single(list.Data, network => network.Name == name);
           Assert.False(string.IsNullOrWhiteSpace(listed.Id));
           Assert.Equal(ownedId, listed.Id);
 
-          await using (var borrower = await new FluentDocker.Builders.Builder().WithinDriver(DriverId, Kernel)
-              .UseNetwork(n => n.WithName(name)).BuildAsync(cancellationToken: ct))
+          await using (var borrower = await new FluentDocker.Builders.Builder()
+              .WithinDriver(DriverId, Kernel)
+              .UseNetwork(n => n.WithName(name))
+              .BuildAsync(cancellationToken: ct))
           {
             Assert.Equal(ownedId,
                 Assert.IsAssignableFrom<FluentDocker.Services.INetworkService>(Assert.Single(borrower.All)).Id);
@@ -51,7 +58,9 @@ namespace FluentDocker.Tests.Integration.DockerCliDriver
       finally
       {
         if ((await NetworkDriver.InspectAsync(Context, ownedId, CancellationToken.None)).Success)
+        {
           await NetworkDriver.RemoveAsync(Context, ownedId, CancellationToken.None);
+        }
       }
     }
 

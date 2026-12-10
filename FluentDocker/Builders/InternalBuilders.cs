@@ -57,6 +57,7 @@ namespace FluentDocker.Builders
 
       var existingNetwork = listResult.Data?.FirstOrDefault(n =>
           string.Equals(n.Name, _name, StringComparison.Ordinal));
+
       if (existingNetwork != null)
       {
         if (_removeOnDispose)

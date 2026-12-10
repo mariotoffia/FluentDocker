@@ -17,9 +17,12 @@ namespace FluentDocker.Tests.CoreTests.Driver.Docker
     {
       var result = await CreateArgvDriver().KillAsync(new DriverContext("docker"), id,
           id == "invalid" ? "BAD" : "SIGTERM", TestContext.Current.CancellationToken);
+
       Assert.Equal(code == null, result.Success);
+
       if (result.Success)
         return;
+
       Assert.Equal(code, result.ErrorCode);
       Assert.Equal(1, result.ExitCode);
       Assert.Contains(message!, result.Error);

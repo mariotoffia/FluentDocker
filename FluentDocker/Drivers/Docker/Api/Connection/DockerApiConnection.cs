@@ -234,15 +234,23 @@ namespace FluentDocker.Drivers.Docker.Api.Connection
     internal static (string Server, string Name) ParseNamedPipeEndpoint(Uri uri)
     {
       var endpoint = uri.OriginalString;
-      string[] prefixes = ["npipe:////./pipe/", "npipe://./pipe/", "npipe://localhost/pipe/",
-          "npipe:///pipe/", "npipe://./"];
+      string[] prefixes =
+      [
+        "npipe:////./pipe/",
+        "npipe://./pipe/",
+        "npipe://localhost/pipe/",
+        "npipe:///pipe/",
+        "npipe://./"
+      ];
+
       foreach (var prefix in prefixes)
       {
         if (!endpoint.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
           continue;
 
         var name = Uri.UnescapeDataString(endpoint[prefix.Length..]);
-        if (!string.IsNullOrWhiteSpace(name) && name is not ("." or "..") &&
+        if (!string.IsNullOrWhiteSpace(name) &&
+            name is not ("." or "..") &&
             name.IndexOfAny(['/', '\\', ':', '?', '#', '\0']) < 0)
           return (".", name);
 
@@ -256,12 +264,14 @@ namespace FluentDocker.Drivers.Docker.Api.Connection
         Uri uri, DockerApiConnectionConfig config)
     {
       var (serverName, pipeName) = ParseNamedPipeEndpoint(uri);
+
       var handler = new SocketsHttpHandler
       {
         ConnectCallback = async (_, ct) =>
         {
           var pipe = new NamedPipeClientStream(
-                      serverName, pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+              serverName, pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+
           try
           {
             await pipe.ConnectAsync((int)config.ConnectionTimeout.TotalMilliseconds, ct).ConfigureAwait(false);

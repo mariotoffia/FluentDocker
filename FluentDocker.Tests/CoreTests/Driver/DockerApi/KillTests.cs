@@ -17,13 +17,18 @@ namespace FluentDocker.Tests.CoreTests.Driver.DockerApi
     {
       var mock = new MockDockerApiConnection().SetupPost("/containers/web/kill?signal=SIGTERM",
           status, status == 204 ? "" : "{\"message\":\"kill error\"}");
+
       var driver = new DockerApiContainerDriver(mock);
       var context = new DriverContext("docker-api-test");
       driver.Initialize(context);
+
       var result = await driver.KillAsync(context, "web", "SIGTERM", TestContext.Current.CancellationToken);
+
       Assert.Equal(status == 204, result.Success);
+
       if (result.Success)
         return;
+
       Assert.Equal(code, result.ErrorCode);
       Assert.Equal(status, result.ExitCode);
       Assert.Contains("kill error", result.Error);

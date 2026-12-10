@@ -257,6 +257,7 @@ namespace FluentDocker.Tests.CoreTests.Service
       {
         var error = await Assert.ThrowsAsync<FluentDocker.Common.DriverException>(
             () => service.KillAsync(cancellationToken: TestContext.Current.CancellationToken));
+
         Assert.Equal(code, error.ErrorCode);
         Assert.Same(context, error.Context);
         Assert.Contains("kill failed", error.Message);

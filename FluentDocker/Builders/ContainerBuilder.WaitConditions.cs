@@ -172,6 +172,7 @@ namespace FluentDocker.Builders
               success = await Services.Extensions.ServiceExtensions.WaitForPortAsync(
                   service, condition.Target, condition.TimeoutMs, cancellationToken).ConfigureAwait(false);
             }
+
             cancellationToken.ThrowIfCancellationRequested();
             if (!success)
               throw new FluentDockerException(
@@ -181,6 +182,7 @@ namespace FluentDocker.Builders
           case WaitConditionType.Process:
             success = await Services.Extensions.ServiceExtensions.WaitForProcessAsync(
                 service, condition.Target, condition.TimeoutMs, cancellationToken).ConfigureAwait(false);
+
             cancellationToken.ThrowIfCancellationRequested();
             if (!success)
               throw new FluentDockerException(
@@ -199,6 +201,7 @@ namespace FluentDocker.Builders
               success = await Services.Extensions.ServiceExtensions.WaitForHttpAsync(
                   service, condition.Target, condition.Path, condition.TimeoutMs, cancellationToken).ConfigureAwait(false);
             }
+
             cancellationToken.ThrowIfCancellationRequested();
             if (!success)
               throw new FluentDockerException(
@@ -208,6 +211,7 @@ namespace FluentDocker.Builders
           case WaitConditionType.LogMessage:
             success = await Services.Extensions.ServiceExtensions.WaitForLogMessageAsync(
                 service, condition.Target, condition.TimeoutMs, cancellationToken).ConfigureAwait(false);
+
             cancellationToken.ThrowIfCancellationRequested();
             if (!success)
               throw new FluentDockerException(
@@ -217,6 +221,7 @@ namespace FluentDocker.Builders
           case WaitConditionType.Healthy:
             success = await WaitForHealthyAsync(
                 service, condition.TimeoutMs, condition.PollIntervalMs, cancellationToken).ConfigureAwait(false);
+
             cancellationToken.ThrowIfCancellationRequested();
             if (!success)
               throw new FluentDockerException(
@@ -226,6 +231,7 @@ namespace FluentDocker.Builders
           case WaitConditionType.Lambda:
             success = await WaitForLambdaAsync(service, condition.LambdaCondition,
                 condition.TimeoutMs, cancellationToken).ConfigureAwait(false);
+
             cancellationToken.ThrowIfCancellationRequested();
             if (!success)
               throw new FluentDockerException(

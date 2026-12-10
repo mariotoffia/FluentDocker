@@ -5,15 +5,22 @@ using System.Text.Json;
 if (args is ["network", "ls", ..])
 {
   const string id = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
   Console.WriteLine(JsonSerializer.Serialize(new
   {
     ID = Array.IndexOf(args, "--no-trunc") >= 0 ? id : id[..12],
-    Name = "shared", Driver = "bridge", Scope = "local",
-    IPv6 = "false", Internal = "true", Labels = "team=qa,env=test"
+    Name = "shared",
+    Driver = "bridge",
+    Scope = "local",
+    IPv6 = "false",
+    Internal = "true",
+    Labels = "team=qa,env=test"
   }));
+
   Console.WriteLine("{broken");
   Console.WriteLine("""{"ID":"bad","Name":"invalid","IPv6":"unknown"}""");
   Console.WriteLine("""{"ID":"abcd12345679","Name":"local","IPv6":true,"Internal":false,"Labels":{"team":"dev"}}""");
+
   return 0;
 }
 
@@ -32,6 +39,7 @@ if (args is ["kill", ..])
     "invalid" => "invalid signal: BAD",
     _ => "Cannot connect to the Docker daemon."
   };
+
   if (error != null)
   {
     Console.Error.WriteLine(error);

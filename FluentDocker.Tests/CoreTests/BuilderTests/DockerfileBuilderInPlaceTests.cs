@@ -93,6 +93,7 @@ namespace FluentDocker.Tests.CoreTests.BuilderTests
         Assert.NotNull(captured);
         Assert.Equal(Path.GetFullPath(root), captured.BuildContext);
         Assert.Equal($"{folder}/My Dockerfile", captured.DockerfileName);
+
         Assert.Equal(["build", "--file", dockerfile, "--tag", "inplace-img:latest", root],
             await ReadArgumentsAsync(DockerCliImageDriver.BuildBuildArgs(captured, null)));
         Assert.Equal(["build", "-t", "inplace-img:latest", "-f", dockerfile, root],
@@ -124,13 +125,18 @@ namespace FluentDocker.Tests.CoreTests.BuilderTests
         var source = Path.Combine(root, "Original file");
         var output = Path.Combine(root, "generated");
         await File.WriteAllTextAsync(source, "FROM scratch", TestContext.Current.CancellationToken);
-        var builder = new ImageBuilder(Kernel, DriverId, "reuse:latest").FromFile(source)
-            .WithBuildContext(root).WorkingFolder(output);
+
+        var builder = new ImageBuilder(Kernel, DriverId, "reuse:latest")
+            .FromFile(source)
+            .WithBuildContext(root)
+            .WorkingFolder(output);
+
         ImageBuildConfig captured = null;
         CaptureBuildConfig(cfg => captured = cfg);
 
         await builder.BuildAsync();
         Assert.Equal("Original file", captured.DockerfileName);
+
         await builder.WithBuildContext(null).BuildAsync();
 
         Assert.True(File.Exists(Path.Combine(output, "Dockerfile")));
@@ -139,7 +145,10 @@ namespace FluentDocker.Tests.CoreTests.BuilderTests
         Assert.DoesNotContain("--file", await ReadArgumentsAsync(DockerCliImageDriver.BuildBuildArgs(captured, null)));
         Assert.DoesNotContain("-f", await ReadArgumentsAsync(PodmanCliImageDriver.BuildBuildArgs(captured, null)));
       }
-      finally { SafeDelete(root); }
+      finally
+      {
+        SafeDelete(root);
+      }
     }
 
     [Theory]
@@ -150,17 +159,26 @@ namespace FluentDocker.Tests.CoreTests.BuilderTests
       const string context = @"C:\Demo Project\src";
       const string value = @"C:\some folder\a\""quoted"" argument\";
       const string iid = @"C:\Demo Project\image id\";
+
       var config = new ImageBuildConfig
       {
-        BuildContext = context, Tags = { value }, Target = value, Platform = value, NetworkMode = value,
-        BuildArgs = { ["K"] = value }, Labels = { ["L"] = value }, Rm = false
+        BuildContext = context,
+        Tags = { value },
+        Target = value,
+        Platform = value,
+        NetworkMode = value,
+        BuildArgs = { ["K"] = value },
+        Labels = { ["L"] = value },
+        Rm = false
       };
+
       var args = await ReadArgumentsAsync(podman
           ? PodmanCliImageDriver.BuildBuildArgs(config, iid)
           : DockerCliImageDriver.BuildBuildArgs(config, iid));
 
       Assert.Equal("build", args[0]);
       Assert.Equal(context, args[^1]);
+
       var pairs = args[1..^1].Chunk(2).ToDictionary(pair => pair[0], pair => pair[1]);
       Assert.Equal(7, pairs.Count);
       Assert.Equal(iid, pairs["--iidfile"]);
@@ -180,8 +198,10 @@ namespace FluentDocker.Tests.CoreTests.BuilderTests
         UseShellExecute = false,
         RedirectStandardOutput = true
       })!;
+
       var output = await process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
       await process.WaitForExitAsync(TestContext.Current.CancellationToken);
+
       Assert.Equal(0, process.ExitCode);
       return JsonSerializer.Deserialize<string[]>(output)!;
     }
@@ -195,6 +215,7 @@ namespace FluentDocker.Tests.CoreTests.BuilderTests
     public async Task DirectConfig_PreservesCliPaths(string context, string file)
     {
       var config = new ImageBuildConfig { BuildContext = context, DockerfileName = file };
+
       Assert.Equal(["build", "--file", file, context],
           await ReadArgumentsAsync(DockerCliImageDriver.BuildBuildArgs(config, null)));
       Assert.Equal(["build", "-f", file, "--rm", context],

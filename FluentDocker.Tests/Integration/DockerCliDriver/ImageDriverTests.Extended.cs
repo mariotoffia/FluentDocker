@@ -25,27 +25,38 @@ namespace FluentDocker.Tests.Integration.DockerCliDriver
       {
         var folder = Directory.CreateDirectory(Path.Combine(root, "build files"));
         var file = Path.Combine(folder.FullName, "Custom Dockerfile");
+
         await File.WriteAllTextAsync(Path.Combine(root, "payload"), marker, token);
         await File.WriteAllTextAsync(file,
             "FROM scratch\nCOPY payload /payload\nARG MARKER\nLABEL fd.marker=$MARKER\n", token);
 
         var builder = new ImageBuilder(Kernel, DriverId, tag);
         builder.BuildArguments($"MARKER={marker}");
-        await builder.FromFile(file).WithBuildContext(root).BuildAsync();
+        await builder.FromFile(file)
+            .WithBuildContext(root)
+            .BuildAsync();
 
         Assert.False(File.Exists(Path.Combine(root, "Dockerfile")));
+
         var result = await ImageDriver.ListAsync(Context, new ImageListFilter
         {
           Reference = tag,
           Labels = { ["fd.marker"] = marker }
         }, token);
+
         Assert.True(result.Success, result.Error);
         Assert.Single(result.Data);
       }
       finally
       {
-        try { await ImageDriver.RemoveAsync(Context, tag, force: true, cancellationToken: token); }
-        finally { Directory.Delete(root, recursive: true); }
+        try
+        {
+          await ImageDriver.RemoveAsync(Context, tag, force: true, cancellationToken: token);
+        }
+        finally
+        {
+          Directory.Delete(root, recursive: true);
+        }
       }
     }
 

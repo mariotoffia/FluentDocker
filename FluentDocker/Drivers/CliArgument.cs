@@ -15,11 +15,13 @@ namespace FluentDocker.Drivers
     {
       if (string.IsNullOrEmpty(value))
         return "\"\"";
+
       if (!alwaysQuote && value.AsSpan().IndexOfAny(QuoteCharacters) < 0)
         return value;
 
       var result = new StringBuilder().Append('"');
       var backslashes = 0;
+
       foreach (var c in value)
       {
         if (c == '\\')
@@ -32,6 +34,7 @@ namespace FluentDocker.Drivers
         result.Append(c);
         backslashes = 0;
       }
+
       return result.Append('\\', 2 * backslashes).Append('"').ToString();
     }
   }

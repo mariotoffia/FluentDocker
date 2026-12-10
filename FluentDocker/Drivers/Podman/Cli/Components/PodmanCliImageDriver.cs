@@ -87,6 +87,7 @@ namespace FluentDocker.Drivers.Podman.Cli.Components
       var dockerfile = config.InPlaceDockerfilePath ?? config.DockerfileName;
       if (!string.IsNullOrEmpty(dockerfile))
         args += $" -f {QuoteArgumentIfNeeded(dockerfile)}";
+
       if (config.NoCache)
         args += " --no-cache";
       if (config.Pull)
@@ -100,13 +101,16 @@ namespace FluentDocker.Drivers.Podman.Cli.Components
 
       if (!string.IsNullOrEmpty(config.Target))
         args += $" --target {QuoteArgumentIfNeeded(config.Target)}";
+
       if (!string.IsNullOrEmpty(config.Platform))
         args += $" --platform {QuoteArgumentIfNeeded(config.Platform)}";
+
       if (!string.IsNullOrEmpty(config.NetworkMode))
         args += $" --network {QuoteArgumentIfNeeded(config.NetworkMode)}";
 
       foreach (var buildArg in config.BuildArgs)
         args += $" --build-arg {QuoteArgumentIfNeeded($"{buildArg.Key}={buildArg.Value}")}";
+
       foreach (var label in config.Labels)
         args += $" --label {QuoteArgumentIfNeeded($"{label.Key}={label.Value}")}";
 

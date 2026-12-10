@@ -251,6 +251,7 @@ namespace FluentDocker.Tests.CoreTests.Testing
     {
       var ct = TestContext.Current.CancellationToken;
       var labels = new Dictionary<string, string> { [SessionLabel.ManagedKey] = managed };
+
       if (session != null)
         labels[SessionLabel.Key] = session;
 
@@ -262,25 +263,38 @@ namespace FluentDocker.Tests.CoreTests.Testing
           .ReturnsAsync(CommandResponse<IList<Volume>>.Ok([new Volume { Name = "v" }]));
 
       MockPack.ContainerDriver.Setup(d => d.InspectAsync(It.IsAny<DriverContext>(), "c", ct))
-          .ReturnsAsync(CommandResponse<Container>.Ok(new Container { Id = "c", Config = new ContainerConfig { Labels = labels } }));
+          .ReturnsAsync(CommandResponse<Container>.Ok(new Container
+          {
+            Id = "c",
+            Config = new ContainerConfig { Labels = labels }
+          }));
       MockPack.NetworkDriver.Setup(d => d.InspectAsync(It.IsAny<DriverContext>(), "n", ct))
           .ReturnsAsync(CommandResponse<Network>.Ok(new Network { Id = "n", Labels = labels }));
       MockPack.VolumeDriver.Setup(d => d.InspectAsync(It.IsAny<DriverContext>(), "v", ct))
           .ReturnsAsync(CommandResponse<Volume>.Ok(new Volume { Name = "v", Labels = labels }));
 
-      var response = succeeded ? CommandResponse<Unit>.Ok(Unit.Default) : CommandResponse<Unit>.Fail("denied");
-      MockPack.ContainerDriver.Setup(d => d.RemoveAsync(It.IsAny<DriverContext>(), "c", true, false, ct)).ReturnsAsync(response);
-      MockPack.NetworkDriver.Setup(d => d.RemoveAsync(It.IsAny<DriverContext>(), "n", ct)).ReturnsAsync(response);
-      MockPack.VolumeDriver.Setup(d => d.RemoveAsync(It.IsAny<DriverContext>(), "v", true, ct)).ReturnsAsync(response);
+      var response = succeeded
+          ? CommandResponse<Unit>.Ok(Unit.Default)
+          : CommandResponse<Unit>.Fail("denied");
+
+      MockPack.ContainerDriver.Setup(d => d.RemoveAsync(It.IsAny<DriverContext>(), "c", true, false, ct))
+          .ReturnsAsync(response);
+      MockPack.NetworkDriver.Setup(d => d.RemoveAsync(It.IsAny<DriverContext>(), "n", ct))
+          .ReturnsAsync(response);
+      MockPack.VolumeDriver.Setup(d => d.RemoveAsync(It.IsAny<DriverContext>(), "v", true, ct))
+          .ReturnsAsync(response);
 
       var result = await OrphanCleanup.CleanupOrphanedResourcesAsync(Kernel, DriverId, current, ct);
+
       var times = attempted ? Times.Once() : Times.Never();
       MockPack.ContainerDriver.Verify(d => d.RemoveAsync(It.IsAny<DriverContext>(), "c", true, false, ct), times);
       MockPack.NetworkDriver.Verify(d => d.RemoveAsync(It.IsAny<DriverContext>(), "n", ct), times);
       MockPack.VolumeDriver.Verify(d => d.RemoveAsync(It.IsAny<DriverContext>(), "v", true, ct), times);
+
       Assert.Equal(succeeded ? 1 : 0, result.ContainersRemoved);
       Assert.Equal(succeeded ? 1 : 0, result.NetworksRemoved);
       Assert.Equal(succeeded ? 1 : 0, result.VolumesRemoved);
+
       Assert.Equal(attempted && !succeeded ? 3 : 0, result.Errors.Count);
       Assert.All(result.Errors, error => Assert.Contains("denied", error));
     }
@@ -289,24 +303,30 @@ namespace FluentDocker.Tests.CoreTests.Testing
     public async Task Cleanup_InspectsCommaJoinedLabelsBeforeRemovingNetworksOrVolumes()
     {
       const string json = """{"Labels":"note=payload,fluentdocker.managed=true,fluentdocker.session=old"}""";
+
       var network = System.Text.Json.JsonSerializer.Deserialize<Network>(json)!;
       network.Id = "n";
+
       var volume = System.Text.Json.JsonSerializer.Deserialize<Volume>(json)!;
       volume.Name = "v";
+
       SetupEmptyContainerList();
       var ct = TestContext.Current.CancellationToken;
       MockPack.NetworkDriver.Setup(d => d.ListAsync(It.IsAny<DriverContext>(), It.IsAny<NetworkListFilter>(), ct))
           .ReturnsAsync(CommandResponse<IList<Network>>.Ok([network]));
       MockPack.VolumeDriver.Setup(d => d.ListAsync(It.IsAny<DriverContext>(), It.IsAny<VolumeListFilter>(), ct))
           .ReturnsAsync(CommandResponse<IList<Volume>>.Ok([volume]));
+
       MockPack.NetworkDriver.Setup(d => d.InspectAsync(It.IsAny<DriverContext>(), "n", ct))
           .ReturnsAsync(CommandResponse<Network>.Ok(new Network { Labels = SessionLabel.CreateLabels("current") }));
       MockPack.VolumeDriver.Setup(d => d.InspectAsync(It.IsAny<DriverContext>(), "v", ct))
           .ReturnsAsync(CommandResponse<Volume>.Fail("unavailable"));
 
       var result = await OrphanCleanup.CleanupOrphanedResourcesAsync(Kernel, DriverId, "current", ct);
+
       Assert.Equal(0, result.TotalRemoved);
       Assert.Contains("unavailable", Assert.Single(result.Errors));
+
       MockPack.NetworkDriver.Verify(d => d.InspectAsync(It.IsAny<DriverContext>(), "n", ct), Times.Once());
       MockPack.NetworkDriver.Verify(d => d.RemoveAsync(It.IsAny<DriverContext>(), It.IsAny<string>(), ct), Times.Never());
       MockPack.VolumeDriver.Verify(d => d.RemoveAsync(It.IsAny<DriverContext>(), It.IsAny<string>(), true, ct), Times.Never());
@@ -318,6 +338,7 @@ namespace FluentDocker.Tests.CoreTests.Testing
       SetupEmptyContainerList();
       SetupEmptyNetworkList();
       SetupEmptyVolumeList();
+
       await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
           OrphanCleanup.CleanupOrphanedResourcesAsync(Kernel, DriverId, null, new CancellationToken(true)));
     }
@@ -326,14 +347,17 @@ namespace FluentDocker.Tests.CoreTests.Testing
     public async Task Cleanup_PropagatesCancellationFromRemoval()
     {
       var ct = TestContext.Current.CancellationToken;
+
       MockPack.ContainerDriver.Setup(d => d.ListAsync(It.IsAny<DriverContext>(), It.IsAny<ContainerListFilter>(), ct))
           .ReturnsAsync(CommandResponse<IList<Container>>.Ok([new Container
           {
             Id = "old",
             Config = new ContainerConfig { Labels = SessionLabel.CreateLabels("old") }
           }]));
+
       MockPack.ContainerDriver.Setup(d => d.RemoveAsync(It.IsAny<DriverContext>(), "old", true, false, ct))
           .ThrowsAsync(new OperationCanceledException());
+
       await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
           OrphanCleanup.CleanupOrphanedResourcesAsync(Kernel, DriverId, "current", ct));
     }

@@ -99,6 +99,7 @@ namespace FluentDocker.Services.Impl
     public ServiceRunningState State => _state;
 
     internal bool IsReused { get; init; }
+
     public FluentDockerKernel Kernel => _kernel;
     public string DriverId => _driverId;
     public string Id => _containerId;
@@ -207,6 +208,7 @@ namespace FluentDocker.Services.Impl
       var driver = _kernel.SysCtl<IContainerDriver>(_driverId);
       var response = await driver.RemoveAsync(new DriverContext(_driverId), _containerId,
           force: true, removeVolumes: false, cancellationToken).ConfigureAwait(false);
+
       if (!response.Success)
         throw new DriverException($"Failed to roll back container '{_name}': {response.Error}",
             response.ErrorCode, response.ErrorContext);

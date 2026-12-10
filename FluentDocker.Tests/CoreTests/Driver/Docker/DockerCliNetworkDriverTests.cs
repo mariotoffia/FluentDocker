@@ -25,10 +25,13 @@ namespace FluentDocker.Tests.CoreTests.Driver.Docker
       resolver.Setup(r => r.Resolve("docker")).Returns(new DockerBinary(
           AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "argv.exe" : "argv",
           SudoMechanism.None, null, DockerBinaryType.DockerClient));
+
       var driver = new DockerCliNetworkDriver(resolver.Object);
       var context = new DriverContext();
       driver.Initialize(context);
+
       var response = await driver.ListAsync(context, cancellationToken: TestContext.Current.CancellationToken);
+
       Assert.True(response.Success, response.Error);
       var rows = response.Data;
       Assert.Equal(2, rows.Count);
@@ -38,6 +41,7 @@ namespace FluentDocker.Tests.CoreTests.Driver.Docker
       Assert.True(rows[0].Internal);
       Assert.Equal("qa", rows[0].Labels["team"]);
       Assert.Equal("test", rows[0].Labels["env"]);
+
       Assert.True(rows[1].IPv6);
       Assert.False(rows[1].Internal);
       Assert.Equal("dev", rows[1].Labels["team"]);

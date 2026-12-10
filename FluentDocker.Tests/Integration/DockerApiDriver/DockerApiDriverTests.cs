@@ -29,12 +29,20 @@ namespace FluentDocker.Tests.Integration.DockerApiDriver
     public async Task System_Ping_ExplicitDesktopLinuxNamedPipe()
     {
       if (!OperatingSystem.IsWindows())
+      {
         return;
-      using var desktop = await global::FluentDocker.Kernel.FluentDockerKernel.Create(Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance)
-          .WithDockerApi("desktop", d => d.AtHost("npipe:////./pipe/dockerDesktopLinuxEngine").AsDefault())
+      }
+
+      using var desktop = await global::FluentDocker.Kernel.FluentDockerKernel.Create(
+              Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance)
+          .WithDockerApi("desktop", d => d
+              .AtHost("npipe:////./pipe/dockerDesktopLinuxEngine")
+              .AsDefault())
           .BuildAsync();
+
       var response = await desktop.SysCtl<ISystemDriver>("desktop")
           .PingAsync(new DriverContext("desktop"), TestContext.Current.CancellationToken);
+
       Assert.True(response.Success, response.Error);
     }
 
