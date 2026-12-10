@@ -93,6 +93,7 @@ namespace FluentDocker.Testing.Core
         string currentSessionId = null,
         CancellationToken cancellationToken = default)
     {
+      cancellationToken.ThrowIfCancellationRequested();
       var result = new CleanupResult();
       var context = new DriverContext(driverId);
 
@@ -101,6 +102,7 @@ namespace FluentDocker.Testing.Core
       await CleanupNetworksAsync(kernel, driverId, context, currentSessionId, result, cancellationToken).ConfigureAwait(false);
       await CleanupVolumesAsync(kernel, driverId, context, currentSessionId, result, cancellationToken).ConfigureAwait(false);
 
+      cancellationToken.ThrowIfCancellationRequested();
       return result;
     }
 
@@ -119,26 +121,10 @@ namespace FluentDocker.Testing.Core
       };
 
       var listResult = await driver.ListAsync(context, filter, cancellationToken).ConfigureAwait(false);
-      if (!listResult.Success)
-        return;
-
-      foreach (var container in listResult.Data ?? Enumerable.Empty<Model.Containers.Container>())
-      {
-        var containerLabels = container.Config?.Labels as IDictionary<string, string>;
-        if (IsCurrentSession(containerLabels, currentSessionId))
-          continue;
-
-        try
-        {
-          await driver.RemoveAsync(context, container.Id, force: true,
-              removeVolumes: false, cancellationToken).ConfigureAwait(false);
-          result.ContainersRemoved++;
-        }
-        catch (Exception ex)
-        {
-          result.Errors.Add($"Failed to remove container {container.Id}: {ex.Message}");
-        }
-      }
+      await SweepAsync(listResult, "container", item => item.Id, item => item.Config?.Labels,
+          id => driver.InspectAsync(context, id, cancellationToken),
+          id => driver.RemoveAsync(context, id, true, false, cancellationToken),
+          () => result.ContainersRemoved++, currentSessionId, result, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task CleanupNetworksAsync(
@@ -155,24 +141,10 @@ namespace FluentDocker.Testing.Core
       };
 
       var listResult = await driver.ListAsync(context, filter, cancellationToken).ConfigureAwait(false);
-      if (!listResult.Success)
-        return;
-
-      foreach (var network in listResult.Data ?? Enumerable.Empty<Network>())
-      {
-        if (IsCurrentSession(network.Labels as IDictionary<string, string>, currentSessionId))
-          continue;
-
-        try
-        {
-          await driver.RemoveAsync(context, network.Id ?? network.Name, cancellationToken).ConfigureAwait(false);
-          result.NetworksRemoved++;
-        }
-        catch (Exception ex)
-        {
-          result.Errors.Add($"Failed to remove network {network.Name}: {ex.Message}");
-        }
-      }
+      await SweepAsync(listResult, "network", item => item.Id, item => item.Labels,
+          id => driver.InspectAsync(context, id, cancellationToken),
+          id => driver.RemoveAsync(context, id, cancellationToken),
+          () => result.NetworksRemoved++, currentSessionId, result, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task CleanupVolumesAsync(
@@ -189,37 +161,72 @@ namespace FluentDocker.Testing.Core
       };
 
       var listResult = await driver.ListAsync(context, filter, cancellationToken).ConfigureAwait(false);
-      if (!listResult.Success)
-        return;
+      await SweepAsync(listResult, "volume", item => item.Name, item => item.Labels,
+          id => driver.InspectAsync(context, id, cancellationToken),
+          id => driver.RemoveAsync(context, id, true, cancellationToken),
+          () => result.VolumesRemoved++, currentSessionId, result, cancellationToken).ConfigureAwait(false);
+    }
 
-      foreach (var volume in listResult.Data ?? Enumerable.Empty<Model.Volumes.Volume>())
+    private static async Task SweepAsync<T>(
+        CommandResponse<IList<T>> list, string kind, Func<T, string> identifier,
+        Func<T, IDictionary<string, string>> getLabels, Func<string, Task<CommandResponse<T>>> inspect,
+        Func<string, Task<CommandResponse<Unit>>> remove, Action countRemoval,
+        string currentSessionId, CleanupResult result, CancellationToken cancellationToken) where T : class
+    {
+      cancellationToken.ThrowIfCancellationRequested();
+      if (!list.Success)
       {
-        if (IsCurrentSession(volume.Labels as IDictionary<string, string>, currentSessionId))
+        result.Errors.Add($"Failed to list {kind}s: {list.Error}");
+        return;
+      }
+
+      foreach (var item in list.Data ?? Enumerable.Empty<T>())
+      {
+        cancellationToken.ThrowIfCancellationRequested();
+        var id = item == null ? null : identifier(item);
+        if (string.IsNullOrWhiteSpace(id))
           continue;
 
+        var operation = "inspect";
         try
         {
-          await driver.RemoveAsync(context, volume.Name, force: true, cancellationToken).ConfigureAwait(false);
-          result.VolumesRemoved++;
+          var labels = getLabels(item);
+          if (!HasOwnershipData(labels, currentSessionId))
+          {
+            var details = await inspect(id).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!details.Success)
+            {
+              result.Errors.Add($"Failed to inspect {kind} {id}: {details.Error}");
+              continue;
+            }
+
+            labels = details.Data == null ? null : getLabels(details.Data);
+          }
+
+          if (!HasOwnershipData(labels, currentSessionId) || labels[SessionLabel.ManagedKey] != "true" ||
+              (currentSessionId != null && labels[SessionLabel.Key] == currentSessionId))
+            continue;
+
+          operation = "remove";
+          var response = await remove(id).ConfigureAwait(false);
+          cancellationToken.ThrowIfCancellationRequested();
+          if (response.Success)
+            countRemoval();
+          else
+            result.Errors.Add($"Failed to remove {kind} {id}: {response.Error}");
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-          result.Errors.Add($"Failed to remove volume {volume.Name}: {ex.Message}");
+          result.Errors.Add($"Failed to {operation} {kind} {id}: {ex.Message}");
         }
       }
     }
 
-    private static bool IsCurrentSession(
-        IDictionary<string, string> labels, string currentSessionId)
-    {
-      if (currentSessionId == null)
-        return false; // Remove all when no session specified
-
-      if (labels == null)
-        return false;
-
-      return labels.TryGetValue(SessionLabel.Key, out var sessionId)
-             && sessionId == currentSessionId;
-    }
+    private static bool HasOwnershipData(IDictionary<string, string> labels, string currentSessionId) =>
+        labels != null && labels is not LabelsConverter.DisplayLabels &&
+        labels.ContainsKey(SessionLabel.ManagedKey) &&
+        (currentSessionId == null ||
+         (labels.TryGetValue(SessionLabel.Key, out var session) && !string.IsNullOrWhiteSpace(session)));
   }
 }

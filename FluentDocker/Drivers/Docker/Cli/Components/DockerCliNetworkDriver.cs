@@ -118,7 +118,7 @@ namespace FluentDocker.Drivers.Docker.Cli.Components
     {
       try
       {
-        var args = "network ls --format \"{{json .}}\"";
+        var args = "network ls --no-trunc --format \"{{json .}}\"";
 
         if (filter != null)
         {
@@ -143,29 +143,55 @@ namespace FluentDocker.Drivers.Docker.Cli.Components
               result.ExitCode);
         }
 
-        var networks = new List<Network>();
-        var lines = result.Output.Split(LineSeparators, StringSplitOptions.RemoveEmptyEntries);
-
-        foreach (var line in lines)
-        {
-          try
-          {
-            var network = JsonSerializer.Deserialize<Network>(line, JsonHelper.CaseInsensitiveOptions);
-            if (network != null)
-              networks.Add(network);
-          }
-          catch (Exception ex)
-          {
-            Logger.LogError(ex, "Network list JSON parsing failed");
-          }
-        }
-
+        var networks = ParseList(result.Output, Logger);
         return CommandResponse<IList<Network>>.Ok(networks);
       }
       catch (Exception ex)
       {
         return CommandResponse<IList<Network>>.Fail(ex.Message, ErrorCodes.General.Unknown);
       }
+    }
+
+    private static readonly JsonSerializerOptions ListOptions = new(JsonHelper.CaseInsensitiveOptions)
+    {
+      Converters = { new ListBooleanConverter() }
+    };
+
+    private sealed class ListBooleanConverter : System.Text.Json.Serialization.JsonConverter<bool>
+    {
+      public override bool Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+          reader.TokenType switch
+          {
+            JsonTokenType.True => true,
+            JsonTokenType.False => false,
+            JsonTokenType.String when bool.TryParse(reader.GetString(), out var value) => value,
+            _ => throw new JsonException("Expected a Docker network list boolean.")
+          };
+
+      public override void Write(Utf8JsonWriter writer, bool value, JsonSerializerOptions options) =>
+          writer.WriteBooleanValue(value);
+    }
+
+    private static List<Network> ParseList(string output, ILogger logger)
+    {
+      var networks = new List<Network>();
+      var lines = output.Split(LineSeparators, StringSplitOptions.RemoveEmptyEntries);
+
+      foreach (var line in lines)
+      {
+        try
+        {
+          var network = JsonSerializer.Deserialize<Network>(line, ListOptions);
+          if (network != null)
+            networks.Add(network);
+        }
+        catch (Exception ex)
+        {
+          logger.LogError(ex, "Network list JSON parsing failed");
+        }
+      }
+
+      return networks;
     }
 
     /// <inheritdoc />

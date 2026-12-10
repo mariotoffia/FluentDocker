@@ -266,6 +266,9 @@ namespace FluentDocker.Drivers
   /// </summary>
   internal sealed class LabelsConverter : JsonConverter<Dictionary<string, string>>
   {
+    // A comma inside a value is indistinguishable from a label separator.
+    internal sealed class DisplayLabels : Dictionary<string, string> { }
+
     public override Dictionary<string, string> Read(
         ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
@@ -273,7 +276,7 @@ namespace FluentDocker.Drivers
         return JsonSerializer.Deserialize<Dictionary<string, string>>(ref reader, options)
                ?? [];
 
-      var result = new Dictionary<string, string>();
+      var result = new DisplayLabels();
       if (reader.TokenType != JsonTokenType.String)
       {
         reader.Skip();

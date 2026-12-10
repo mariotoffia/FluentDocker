@@ -199,11 +199,69 @@ namespace FluentDocker.Tests.CoreTests.BuilderTests
       Assert.NotNull(network);
       Assert.Equal("existing-network-id", network.Id);
 
+      await results.DisposeAllAsync();
+      VerifyNoRemoval();
+
       // Create should NOT be called
       MockPack.NetworkDriver.Verify(d => d.CreateAsync(
           It.IsAny<FluentDocker.Model.Drivers.DriverContext>(),
           It.IsAny<NetworkCreateConfig>(),
           It.IsAny<System.Threading.CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task UseNetwork_DistinguishesNamesByCase()
+    {
+      MockPack.SetupNetworkList(new Network { Id = "foreign", Name = "Shared" })
+          .SetupNetworkCreate("created").SetupNetworkRemove();
+      await using var results = await new Builder().WithinDriver(DriverId, Kernel)
+          .UseNetwork(n => n.WithName("shared")).BuildAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+      Assert.Equal("created", Assert.IsAssignableFrom<INetworkService>(Assert.Single(results.All)).Id);
+      MockPack.VerifyNetworkCreated("shared", Times.Once());
+      VerifyNoRemoval();
+    }
+
+    [Fact]
+    public async Task UseNetwork_ListFailurePreservesDiagnosticsAndSkipsCreate()
+    {
+      var diagnostics = new FluentDocker.Model.Drivers.ErrorContext();
+      MockPack.SetupNetworkCreate("created").SetupNetworkRemove();
+      MockPack.NetworkDriver.Setup(d => d.ListAsync(It.IsAny<FluentDocker.Model.Drivers.DriverContext>(),
+              null, It.IsAny<CancellationToken>()))
+          .ReturnsAsync(FluentDocker.Model.Drivers.CommandResponse<IList<Network>>
+              .Fail("daemon unavailable", "NET_LIST", diagnostics, 1));
+
+      var error = await Assert.ThrowsAsync<FluentDocker.Common.DriverException>(() => new Builder()
+          .WithinDriver(DriverId, Kernel).UseNetwork(n => n.WithName("shared").RemoveOnDispose())
+          .BuildAsync(cancellationToken: TestContext.Current.CancellationToken));
+
+      Assert.Contains("daemon unavailable", error.Message);
+      Assert.Equal("NET_LIST", error.ErrorCode);
+      Assert.Same(diagnostics, error.Context);
+      MockPack.VerifyNetworkCreated("shared", Times.Never());
+      VerifyNoRemoval();
+    }
+
+    private void VerifyNoRemoval() =>
+        MockPack.NetworkDriver.Verify(d => d.RemoveAsync(
+            It.IsAny<FluentDocker.Model.Drivers.DriverContext>(), It.IsAny<string>(),
+            It.IsAny<CancellationToken>()), Times.Never);
+
+    [Fact]
+    public async Task UseNetwork_RemoveOnDispose_RejectsExistingNetwork()
+    {
+      MockPack.SetupNetworkList(new Network { Id = "foreign-id", Name = "shared" })
+          .SetupNetworkRemove().SetupNetworkCreate();
+      var error = await Assert.ThrowsAsync<InvalidOperationException>(() => new Builder()
+          .WithinDriver(DriverId, Kernel)
+          .UseNetwork(n => n.WithName("shared").RemoveOnDispose())
+          .BuildAsync(cancellationToken: TestContext.Current.CancellationToken));
+
+      Assert.Contains("shared", error.Message);
+      Assert.Contains("RemoveOnDispose", error.Message);
+      VerifyNoRemoval();
+      MockPack.VerifyNetworkCreated("shared", Times.Never());
     }
 
     [Fact]
@@ -228,7 +286,7 @@ namespace FluentDocker.Tests.CoreTests.BuilderTests
       // Assert - Remove should be called
       MockPack.NetworkDriver.Verify(d => d.RemoveAsync(
           It.IsAny<FluentDocker.Model.Drivers.DriverContext>(),
-          It.IsAny<string>(),
+          "network-to-remove",
           It.IsAny<System.Threading.CancellationToken>()), Times.Once);
     }
 

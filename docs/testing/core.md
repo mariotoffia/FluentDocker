@@ -371,3 +371,9 @@ await resource.InitializeAsync();
 // Use the container
 var logs = await resource.GetLogsAsync();
 ```
+
+## Sweeping resources from earlier sessions
+
+`OrphanCleanup.CleanupOrphanedResourcesAsync` checks the structured `fluentdocker.managed=true` label before removal. Pass the current session ID to preserve its resources. The sweep removes confirmed managed resources with another session ID and skips resources whose ownership it cannot establish. Passing `currentSessionId: null` removes all confirmed managed resources, including those without a session ID.
+
+The managed label records ownership. It gives no indication whether another session is still active. Coordinate sweeps with other test runs sharing the daemon, or run the sweep on an isolated daemon.

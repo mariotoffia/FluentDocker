@@ -495,6 +495,8 @@ using var productResults = new Builder()
 
 ### Auto-cleanup with RemoveOnDispose
 
+When a network with the exact, case-sensitive name already exists, `UseNetwork` reuses its listed ID. Disposing the build result leaves that network in place. To create a network that the build owns, use a new name and call `RemoveOnDispose()`. The build then removes the network on disposal. Requesting `RemoveOnDispose()` for an existing network raises an `InvalidOperationException` and preserves the existing network. If network discovery fails, the build stops with the driver error before creating or removing a network.
+
 ```csharp
 using var results = new Builder()
     .WithinDriver("docker", kernel)
