@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Docker CLI container creation and execution now honor the same configuration, including tmpfs mounts, entrypoint arguments, terminal flags and network-specific aliases. Windows paths and environment values retain their literal backslashes.
 - Docker CLI health checks map `CMD-SHELL` to `--health-cmd` and `NONE` to `--no-healthcheck`. Both `CreateAsync` and `RunAsync` now report an error for an exec-form `CMD` health check. Use the Docker API driver when the health command requires exec semantics.
+- Docker CLI and Docker API `KillAsync` report `CNT_001` for a missing container and `CNT_008` for a stopped container.
+- `ReuseIfExists()` runs builder readiness checks and setup hooks once. If the build fails, existing containers are preserved.
 
 ## [3.1.0] - 2026-06-04
 

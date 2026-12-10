@@ -154,9 +154,18 @@ namespace FluentDocker.Drivers.Docker.Api.Components
         path += $"?signal={Uri.EscapeDataString(signal)}";
 
       var result = await PostAsync(path, null, cancellationToken).ConfigureAwait(false);
-      return result.Success
-          ? CommandResponse<Unit>.Ok(Unit.Default)
-          : FailUnit(result, $"POST /containers/{containerId}/kill", ErrorCodes.Container.KillFailed);
+      if (result.Success)
+        return CommandResponse<Unit>.Ok(Unit.Default);
+
+      var code = result.StatusCode switch
+      {
+        404 => ErrorCodes.Container.NotFound,
+        409 => ErrorCodes.Container.InvalidState,
+        _ => MapHttpErrorCode(result.StatusCode)
+      };
+      return CommandResponse<Unit>.Fail(result.ErrorMessage, code,
+          CreateErrorContext($"POST /containers/{containerId}/kill", result.StatusCode, result.ResponseBody),
+          result.StatusCode);
     }
 
     /// <inheritdoc />

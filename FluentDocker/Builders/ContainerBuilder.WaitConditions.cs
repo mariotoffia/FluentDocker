@@ -99,11 +99,12 @@ namespace FluentDocker.Builders
     /// </summary>
     internal async Task ExecuteDeferredWaitConditionsAsync(CancellationToken cancellationToken)
     {
-      if (_waitConditionsExecuted || _pendingService == null)
+      var service = _pendingService;
+      if (service == null)
         return;
 
-      _waitConditionsExecuted = true;
-      await RunPostStartAsync(_pendingService, cancellationToken).ConfigureAwait(false);
+      _pendingService = null;
+      await RunPostStartAsync(service, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -171,6 +172,7 @@ namespace FluentDocker.Builders
               success = await Services.Extensions.ServiceExtensions.WaitForPortAsync(
                   service, condition.Target, condition.TimeoutMs, cancellationToken).ConfigureAwait(false);
             }
+            cancellationToken.ThrowIfCancellationRequested();
             if (!success)
               throw new FluentDockerException(
                   $"Timeout waiting for port {condition.Target} on container {service.Id}");
@@ -179,6 +181,7 @@ namespace FluentDocker.Builders
           case WaitConditionType.Process:
             success = await Services.Extensions.ServiceExtensions.WaitForProcessAsync(
                 service, condition.Target, condition.TimeoutMs, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             if (!success)
               throw new FluentDockerException(
                   $"Timeout waiting for process {condition.Target} on container {service.Id}");
@@ -196,6 +199,7 @@ namespace FluentDocker.Builders
               success = await Services.Extensions.ServiceExtensions.WaitForHttpAsync(
                   service, condition.Target, condition.Path, condition.TimeoutMs, cancellationToken).ConfigureAwait(false);
             }
+            cancellationToken.ThrowIfCancellationRequested();
             if (!success)
               throw new FluentDockerException(
                   $"Timeout waiting for HTTP on container {service.Id}");
@@ -204,6 +208,7 @@ namespace FluentDocker.Builders
           case WaitConditionType.LogMessage:
             success = await Services.Extensions.ServiceExtensions.WaitForLogMessageAsync(
                 service, condition.Target, condition.TimeoutMs, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             if (!success)
               throw new FluentDockerException(
                   $"Timeout waiting for log message '{condition.Target}' on container {service.Id}");
@@ -212,6 +217,7 @@ namespace FluentDocker.Builders
           case WaitConditionType.Healthy:
             success = await WaitForHealthyAsync(
                 service, condition.TimeoutMs, condition.PollIntervalMs, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             if (!success)
               throw new FluentDockerException(
                   $"Timeout waiting for container {service.Id} to be healthy");
@@ -220,6 +226,7 @@ namespace FluentDocker.Builders
           case WaitConditionType.Lambda:
             success = await WaitForLambdaAsync(service, condition.LambdaCondition,
                 condition.TimeoutMs, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             if (!success)
               throw new FluentDockerException(
                   $"Timeout waiting for custom condition on container {service.Id}");

@@ -9,6 +9,17 @@ namespace FluentDocker.Tests.Integration.DockerCliDriver
   public partial class ContainerDriverTests
   {
     [Fact]
+    public async Task Kill_MissingContainerReturnsNotFound()
+    {
+      var name = $"fd-missing-{Guid.NewGuid():N}";
+      var result = await ContainerDriver.KillAsync(Context, name, cancellationToken: TestContext.Current.CancellationToken);
+      Assert.False(result.Success);
+      Assert.Equal("CNT_001", result.ErrorCode);
+      Assert.Contains(name, result.Error);
+      Assert.NotEqual(0, result.ExitCode);
+    }
+
+    [Fact]
     public async Task Create_ContainerRemainsCreatedUntilStart()
     {
       var ct = TestContext.Current.CancellationToken;

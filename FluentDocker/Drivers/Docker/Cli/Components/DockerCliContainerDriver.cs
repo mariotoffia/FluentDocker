@@ -221,7 +221,7 @@ namespace FluentDocker.Drivers.Docker.Cli.Components
         {
           return CommandResponse<Unit>.Fail(
               result.Error ?? "Container kill failed",
-              ErrorCodes.Container.KillFailed,
+              MapKillError(result.Error, containerId),
               CreateErrorContext(context, "KillContainer", result),
               result.ExitCode);
         }
@@ -232,6 +232,27 @@ namespace FluentDocker.Drivers.Docker.Cli.Components
       {
         return CommandResponse<Unit>.Fail(ex.Message, ErrorCodes.Container.KillFailed);
       }
+    }
+
+    private static string MapKillError(string error, string containerId)
+    {
+      var message = error?.Trim() ?? string.Empty;
+      const string prefix = "Error response from daemon: ";
+      if (message.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        message = message[prefix.Length..];
+
+      var killPrefix = $"cannot kill container: {containerId}: ";
+      if (message.StartsWith(killPrefix, StringComparison.OrdinalIgnoreCase))
+        message = message[killPrefix.Length..];
+
+      if (message.Equals($"No such container: {containerId}", StringComparison.OrdinalIgnoreCase))
+        return ErrorCodes.Container.NotFound;
+
+      if (message.StartsWith("container ", StringComparison.OrdinalIgnoreCase) &&
+          message.EndsWith(" is not running", StringComparison.OrdinalIgnoreCase))
+        return ErrorCodes.Container.InvalidState;
+
+      return ErrorCodes.Container.KillFailed;
     }
 
     /// <inheritdoc />

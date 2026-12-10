@@ -97,6 +97,8 @@ namespace FluentDocker.Services.Impl
 
     public string Name => _name;
     public ServiceRunningState State => _state;
+
+    internal bool IsReused { get; init; }
     public FluentDockerKernel Kernel => _kernel;
     public string DriverId => _driverId;
     public string Id => _containerId;
@@ -200,6 +202,16 @@ namespace FluentDocker.Services.Impl
       await ExecuteHooksAsync(ServiceRunningState.Stopped).ConfigureAwait(false);
     }
 
+    internal async Task RemoveAfterFailedBuildAsync(CancellationToken cancellationToken)
+    {
+      var driver = _kernel.SysCtl<IContainerDriver>(_driverId);
+      var response = await driver.RemoveAsync(new DriverContext(_driverId), _containerId,
+          force: true, removeVolumes: false, cancellationToken).ConfigureAwait(false);
+      if (!response.Success)
+        throw new DriverException($"Failed to roll back container '{_name}': {response.Error}",
+            response.ErrorCode, response.ErrorContext);
+    }
+
     public async Task RemoveAsync(bool force = false, CancellationToken cancellationToken = default)
     {
       var driver = _kernel.SysCtl<IContainerDriver>(_driverId);
@@ -257,7 +269,10 @@ namespace FluentDocker.Services.Impl
       // Update state from inspection
       if (response.Data?.State != null)
       {
-        _state = ParseState(response.Data.State.Status);
+        var state = response.Data.State;
+        _state = state.Running && string.IsNullOrEmpty(state.Status)
+            ? ServiceRunningState.Running
+            : ParseState(state.Status);
       }
 
       // Only cache the result if no state change occurred during the fetch.

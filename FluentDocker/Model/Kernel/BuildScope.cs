@@ -48,6 +48,9 @@ namespace FluentDocker.Model.Kernel
       }
     }
 
+    internal Task RollbackAsync(CancellationToken cancellationToken) =>
+        DisposeServicesAsync(rollback: true, cancellationToken);
+
     /// <summary>
     /// Disposes all services in this scope asynchronously.
     /// </summary>
@@ -55,15 +58,30 @@ namespace FluentDocker.Model.Kernel
     /// Optional token that bounds the total cleanup time.
     /// When cancelled, remaining service disposals are abandoned.
     /// </param>
-    public async Task DisposeAllAsync(CancellationToken cancellationToken = default)
+    public Task DisposeAllAsync(CancellationToken cancellationToken = default) =>
+        DisposeServicesAsync(rollback: false, cancellationToken);
+
+    private async Task DisposeServicesAsync(bool rollback, CancellationToken cancellationToken)
     {
       foreach (var service in _results)
       {
         try
         {
-          var task = service is IAsyncDisposable asyncDisposable
-              ? asyncDisposable.DisposeAsync().AsTask()
-              : Task.Run(() => service.Dispose(), CancellationToken.None);
+          Task task;
+          if (rollback && service is Services.Impl.ContainerService container)
+          {
+            if (container.IsReused)
+              continue;
+
+            task = container.RemoveAfterFailedBuildAsync(cancellationToken);
+          }
+          else
+          {
+            task = service is IAsyncDisposable asyncDisposable
+                ? asyncDisposable.DisposeAsync().AsTask()
+                : Task.Run(() => service.Dispose(), CancellationToken.None);
+          }
+
           await task.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex)
