@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using FluentDocker.Model.Drivers;
@@ -107,7 +109,27 @@ namespace FluentDocker.Drivers
     public string Image { get; set; }
 
     /// <summary>Ports exposed.</summary>
+    [JsonConverter(typeof(ServicePortsConverter))]
     public List<string> Ports { get; set; } = [];
+  }
+
+  /// <summary>Docker service ls renders published ports as a comma-separated string.</summary>
+  internal sealed class ServicePortsConverter : JsonConverter<List<string>>
+  {
+    public override List<string> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+      if (reader.TokenType == JsonTokenType.String)
+      {
+        return [.. reader.GetString().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
+      }
+
+      return JsonSerializer.Deserialize<List<string>>(ref reader, options);
+    }
+
+    public override void Write(Utf8JsonWriter writer, List<string> value, JsonSerializerOptions options)
+    {
+      JsonSerializer.Serialize(writer, value, options);
+    }
   }
 
   /// <summary>

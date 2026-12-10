@@ -2,6 +2,19 @@ using System;
 using System.IO;
 using System.Text.Json;
 
+if (args is ["service", "ls", ..])
+{
+  Console.WriteLine("""{"ID":"one","Name":"web","Image":"nginx:alpine","Mode":"replicated","Replicas":"1/1","Ports":""}""");
+  Console.WriteLine("""{"ID":"two","Name":"proxy","Replicas":"2/2","Ports":"*:80->80/tcp, *:443->443/tcp"}""");
+  return 0;
+}
+
+if (args is ["info", "--format", ..])
+{
+  Console.WriteLine("""{"ServerVersion":"29.0","OSType":"linux","Name":"runner","Runtimes":{"runc":{"path":"runc"}},"Swarm":{"LocalNodeState":"active"}}""");
+  return 0;
+}
+
 if (args is ["network", "ls", ..])
 {
   const string id = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
