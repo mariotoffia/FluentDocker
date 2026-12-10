@@ -82,10 +82,11 @@ namespace FluentDocker.Drivers.Podman.Cli.Components
       var args = "build";
 
       foreach (var tag in config.Tags)
-        args += $" -t {tag}";
+        args += $" -t {QuoteArgumentIfNeeded(tag)}";
 
-      if (!string.IsNullOrEmpty(config.DockerfileName))
-        args += $" -f {config.DockerfileName}";
+      var dockerfile = config.InPlaceDockerfilePath ?? config.DockerfileName;
+      if (!string.IsNullOrEmpty(dockerfile))
+        args += $" -f {QuoteArgumentIfNeeded(dockerfile)}";
       if (config.NoCache)
         args += " --no-cache";
       if (config.Pull)
@@ -98,21 +99,21 @@ namespace FluentDocker.Drivers.Podman.Cli.Components
         args += " --squash";
 
       if (!string.IsNullOrEmpty(config.Target))
-        args += $" --target {config.Target}";
+        args += $" --target {QuoteArgumentIfNeeded(config.Target)}";
       if (!string.IsNullOrEmpty(config.Platform))
-        args += $" --platform {config.Platform}";
+        args += $" --platform {QuoteArgumentIfNeeded(config.Platform)}";
       if (!string.IsNullOrEmpty(config.NetworkMode))
-        args += $" --network {config.NetworkMode}";
+        args += $" --network {QuoteArgumentIfNeeded(config.NetworkMode)}";
 
       foreach (var buildArg in config.BuildArgs)
-        args += $" --build-arg {buildArg.Key}={buildArg.Value}";
+        args += $" --build-arg {QuoteArgumentIfNeeded($"{buildArg.Key}={buildArg.Value}")}";
       foreach (var label in config.Labels)
-        args += $" --label {label.Key}={label.Value}";
+        args += $" --label {QuoteArgumentIfNeeded($"{label.Key}={label.Value}")}";
 
       if (!string.IsNullOrEmpty(iidFilePath))
-        args += $" --iidfile \"{iidFilePath}\"";
+        args += $" --iidfile {CliArgument.Quote(iidFilePath, alwaysQuote: true)}";
 
-      args += $" {config.BuildContext ?? "."}";
+      args += $" {QuoteArgumentIfNeeded(config.BuildContext ?? ".")}";
 
       return args;
     }

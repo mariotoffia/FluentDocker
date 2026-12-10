@@ -98,8 +98,9 @@ namespace FluentDocker.Drivers.Docker.Cli.Components
     {
       var args = new List<string> { "build" };
 
-      if (!string.IsNullOrEmpty(config.DockerfileName))
-        args.Add($"--file {QuoteArgumentIfNeeded(config.DockerfileName)}");
+      var dockerfile = config.InPlaceDockerfilePath ?? config.DockerfileName;
+      if (!string.IsNullOrEmpty(dockerfile))
+        args.Add($"--file {QuoteArgumentIfNeeded(dockerfile)}");
 
       foreach (var tag in config.Tags)
         args.Add($"--tag {QuoteArgumentIfNeeded(tag)}");
@@ -129,7 +130,7 @@ namespace FluentDocker.Drivers.Docker.Cli.Components
         args.Add($"--network {QuoteArgumentIfNeeded(config.NetworkMode)}");
 
       if (!string.IsNullOrEmpty(iidFilePath))
-        args.Add($"--iidfile \"{iidFilePath}\"");
+        args.Add($"--iidfile {CliArgument.Quote(iidFilePath, alwaysQuote: true)}");
 
       args.Add(QuoteArgumentIfNeeded(config.BuildContext ?? "."));
 

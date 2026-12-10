@@ -11,11 +11,11 @@ namespace FluentDocker.Drivers
 
     // Encode a single ProcessStartInfo.Arguments token. Backslashes are literal
     // except before a quote or the closing delimiter.
-    internal static string Quote(string value)
+    internal static string Quote(string value, bool alwaysQuote = false)
     {
       if (string.IsNullOrEmpty(value))
         return "\"\"";
-      if (value.AsSpan().IndexOfAny(QuoteCharacters) < 0)
+      if (!alwaysQuote && value.AsSpan().IndexOfAny(QuoteCharacters) < 0)
         return value;
 
       var result = new StringBuilder().Append('"');
