@@ -221,27 +221,35 @@ jobs:
             8.0.x
             10.0.x
 
-      - name: Check Docker availability
+      - name: Detect Docker engine operating system
         id: docker-check
         shell: bash
         run: |
-          if docker info > /dev/null 2>&1; then
-            echo "available=true" >> "$GITHUB_OUTPUT"
+          if engine_os=$(docker info --format '{{.OSType}}' 2>/dev/null); then
+            echo "engine_os=$engine_os" >> "$GITHUB_OUTPUT"
           else
-            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "engine_os=unavailable" >> "$GITHUB_OUTPUT"
           fi
 
       - run: dotnet restore
 
       - run: dotnet build --configuration Debug --no-restore
 
-      - name: Run integration tests
-        if: steps.docker-check.outputs.available == 'true'
+      - name: Run suite with Linux Docker Engine
+        if: steps.docker-check.outputs.engine_os == 'linux'
         run: dotnet test FluentDocker.Tests/FluentDocker.Tests.csproj --configuration Debug --no-build --verbosity normal
         timeout-minutes: 30
 
-      - name: Skip integration tests (no Docker)
-        if: steps.docker-check.outputs.available != 'true'
+      - name: Run Docker CLI and API smoke tests with Windows Engine
+        if: steps.docker-check.outputs.engine_os == 'windows'
+        run: >
+          dotnet test FluentDocker.Tests/FluentDocker.Tests.csproj
+          --configuration Debug --no-build --verbosity normal
+          --filter "Category=WindowsEngineSmoke"
+        timeout-minutes: 5
+
+      - name: Report unavailable Docker engine
+        if: steps.docker-check.outputs.engine_os == 'unavailable'
         shell: bash
         run: |
-          echo "Docker not available on this runner — skipping integration tests"
+          echo "::notice::No Docker daemon is available on this runner. Integration tests were skipped."

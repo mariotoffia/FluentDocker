@@ -60,11 +60,19 @@ namespace FluentDocker.Drivers.Docker.Cli.Components
       set => DataRoot = value;
     }
 
-    [JsonPropertyName("ServerVersion")]
+    [JsonIgnore]
     public string DockerEngineVersion
     {
       get => EngineVersion;
       set => EngineVersion = value;
+    }
+
+    // DockerRuntimes reads the wire format and populates the cross-driver view.
+    [JsonIgnore]
+    public new Dictionary<string, object> Runtimes
+    {
+      get => base.Runtimes;
+      set => base.Runtimes = value;
     }
 
     [JsonPropertyName("Runtimes")]

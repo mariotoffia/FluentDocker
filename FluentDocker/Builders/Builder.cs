@@ -255,8 +255,10 @@ namespace FluentDocker.Builders
         // Clean up all services created so far to prevent resource leaks.
         // Use a bounded timeout so cleanup cannot hang indefinitely when the daemon is unhealthy.
         using var cleanupCts = new CancellationTokenSource(effectiveCleanupTimeout);
+
         foreach (var scope in scopes.Values)
-          await scope.DisposeAllAsync(cleanupCts.Token).ConfigureAwait(false);
+          await scope.RollbackAsync(cleanupCts.Token).ConfigureAwait(false);
+
         throw;
       }
 
@@ -281,7 +283,8 @@ namespace FluentDocker.Builders
     {
       var containersToStart = scope.Results
           .OfType<IContainerService>()
-          .Where(c => c.State != ServiceRunningState.Running)
+          .Where(c => c.State != ServiceRunningState.Running &&
+                      c is not Services.Impl.ContainerService { IsReused: true })
           .ToList();
 
       if (containersToStart.Count == 0)

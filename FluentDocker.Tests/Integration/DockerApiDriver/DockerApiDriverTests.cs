@@ -18,6 +18,7 @@ namespace FluentDocker.Tests.Integration.DockerApiDriver
     // ---------------------------------------------------------------
 
     [Fact]
+    [Trait("Category", "WindowsEngineSmoke")]
     public async Task System_Ping_ReturnsSuccess()
     {
       var result = await SystemDriver.PingAsync(Context, cancellationToken: TestContext.Current.CancellationToken);
@@ -26,6 +27,28 @@ namespace FluentDocker.Tests.Integration.DockerApiDriver
     }
 
     [Fact]
+    public async Task System_Ping_ExplicitDesktopLinuxNamedPipe()
+    {
+      if (!OperatingSystem.IsWindows())
+      {
+        return;
+      }
+
+      using var desktop = await global::FluentDocker.Kernel.FluentDockerKernel.Create(
+              Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance)
+          .WithDockerApi("desktop", d => d
+              .AtHost("npipe:////./pipe/dockerDesktopLinuxEngine")
+              .AsDefault())
+          .BuildAsync();
+
+      var response = await desktop.SysCtl<ISystemDriver>("desktop")
+          .PingAsync(new DriverContext("desktop"), TestContext.Current.CancellationToken);
+
+      Assert.True(response.Success, response.Error);
+    }
+
+    [Fact]
+    [Trait("Category", "WindowsEngineSmoke")]
     public async Task System_GetInfo_ReturnsOsType()
     {
       var result = await SystemDriver.GetInfoAsync(Context, cancellationToken: TestContext.Current.CancellationToken);
@@ -36,6 +59,7 @@ namespace FluentDocker.Tests.Integration.DockerApiDriver
     }
 
     [Fact]
+    [Trait("Category", "WindowsEngineSmoke")]
     public async Task System_GetVersion_ReturnsServerVersion()
     {
       var result = await SystemDriver.GetVersionAsync(Context, cancellationToken: TestContext.Current.CancellationToken);
@@ -256,6 +280,7 @@ namespace FluentDocker.Tests.Integration.DockerApiDriver
     // ---------------------------------------------------------------
 
     [Fact]
+    [Trait("Category", "WindowsEngineSmoke")]
     public async Task Volume_CreateAndRemove()
     {
       var name = UniqueName("vol");

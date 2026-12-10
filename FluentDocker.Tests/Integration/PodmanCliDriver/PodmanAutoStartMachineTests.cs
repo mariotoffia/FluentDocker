@@ -1,5 +1,5 @@
 using System;
-using System.Diagnostics;
+using System.Linq;
 using System.Threading.Tasks;
 using FluentDocker.Common;
 using FluentDocker.Kernel;
@@ -14,12 +14,14 @@ namespace FluentDocker.Tests.Integration.PodmanCliDriver
   /// </summary>
   [Collection("PodmanDriver")]
   [Trait("Category", "LongRunning")]
-  public class PodmanAutoStartMachineTests
+  public class PodmanAutoStartMachineTests : PodmanDriverTestBase
   {
+    protected override bool AutoStartMachine => false;
+
     [Fact]
     public async Task WithAutoStartMachine_WhenMachineRunning_Succeeds()
     {
-      SkipIfPodmanNotAvailable();
+      await RequireRunningMachineAsync();
 
       FluentDockerKernel kernel = null;
       try
@@ -47,7 +49,7 @@ namespace FluentDocker.Tests.Integration.PodmanCliDriver
     [Fact]
     public async Task WithAutoStartMachine_WithConfig_Succeeds()
     {
-      SkipIfPodmanNotAvailable();
+      await RequireRunningMachineAsync();
 
       FluentDockerKernel kernel = null;
       try
@@ -73,8 +75,6 @@ namespace FluentDocker.Tests.Integration.PodmanCliDriver
     [Fact]
     public async Task WithAutoStartMachine_NonExistentMachine_ThrowsWhenNoCreate()
     {
-      SkipIfPodmanNotAvailable();
-
       var ex = await Assert.ThrowsAsync<PodmanMachineNotRunningException>(async () =>
       {
         await FluentDockerKernel.Create(NullLoggerFactory.Instance)
@@ -92,68 +92,13 @@ namespace FluentDocker.Tests.Integration.PodmanCliDriver
       Assert.Contains("No Podman machine found", ex.Message);
     }
 
-    private static void SkipIfPodmanNotAvailable()
+    private async Task RequireRunningMachineAsync()
     {
-      if (!IsPodmanInstalled())
-        throw new SkipException("Podman is not installed");
+      var machines = await MachineDriver.ListAsync(Context, TestContext.Current.CancellationToken);
+      Assert.True(machines.Success, machines.Error);
 
-      if (!IsPodmanMachineRunning())
-        throw new PodmanMachineNotRunningException(
-            "Podman machine is not running. Start it with: podman machine start");
-    }
-
-    private static bool IsPodmanInstalled()
-    {
-      try
-      {
-        var process = new Process
-        {
-          StartInfo = new ProcessStartInfo
-          {
-            FileName = "podman",
-            Arguments = "--version",
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true
-          }
-        };
-
-        process.Start();
-        process.WaitForExit(5000);
-        return process.ExitCode == 0;
-      }
-      catch
-      {
-        return false;
-      }
-    }
-
-    private static bool IsPodmanMachineRunning()
-    {
-      try
-      {
-        var process = new Process
-        {
-          StartInfo = new ProcessStartInfo
-          {
-            FileName = "podman",
-            Arguments = "info",
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true
-          }
-        };
-
-        process.Start();
-        process.WaitForExit(10000);
-        return process.ExitCode == 0;
-      }
-      catch
-      {
-        return false;
-      }
+      if (!machines.Data.Any(machine => machine.Running))
+        throw new SkipException("This test requires a running Podman machine.");
     }
   }
 }

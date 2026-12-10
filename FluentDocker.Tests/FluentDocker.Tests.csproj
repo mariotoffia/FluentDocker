@@ -21,6 +21,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Remove="Fixtures\Argv\**\*.cs" />
+    <ProjectReference Include="Fixtures\Argv\argv.csproj" />
     <ProjectReference Include="..\FluentDocker\FluentDocker.csproj" />
     <ProjectReference Include="..\FluentDocker.Testing.Xunit\FluentDocker.Testing.Xunit.csproj" />
     <ProjectReference Include="..\FluentDocker.Testing.MsTest\FluentDocker.Testing.MsTest.csproj" />

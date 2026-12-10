@@ -256,12 +256,11 @@ namespace FluentDocker.Tests.Integration.DockerCliDriver
           ComposeFiles = [composeFile],
           ProjectName = projectName,
           Detached = true,
-          RemoveOrphans = true
+          RemoveOrphans = true,
+          Wait = true,
+          WaitTimeout = 120
         }, TestContext.Current.CancellationToken);
-        Assert.True(upResult.Success);
-
-        // Wait for service to be ready
-        await Task.Delay(10000, TestContext.Current.CancellationToken);
+        Assert.True(upResult.Success, $"RabbitMQ did not become healthy: {upResult.Error}");
 
         // Act
         var execResult = await ComposeDriver.ExecuteAsync(Context, new ComposeExecConfig

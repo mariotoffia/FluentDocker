@@ -111,6 +111,43 @@ that is separate from the Dockerfile instructions. These methods are not availab
 | `Platform(string platform)` | Set the target platform (e.g., `"linux/amd64"`) |
 | `Target(string target)` | Set the target build stage in a multi-stage Dockerfile |
 
+### Declaring and supplying build arguments
+
+When generating a Dockerfile, `Arguments("FEED_URL", "default")` writes
+`ARG FEED_URL=default` into the current stage.
+
+```csharp
+using var generated = new Builder()
+    .WithinDriver("docker", kernel)
+    .UseImage("feed:generated", df => df
+        .From("scratch")
+        .Arguments("FEED_URL", "default")
+        .Label("feed=$FEED_URL"))
+    .Build();
+```
+
+For an existing `build/Dockerfile.prod`, declare the argument in the stage that
+uses it. This Dockerfile also accepts the default when the caller omits the value.
+
+```dockerfile
+FROM scratch
+ARG FEED_URL=default
+LABEL feed=$FEED_URL
+```
+
+Supply a value for that build with `BuildArguments`. The resulting image has the label `feed=x`.
+
+```csharp
+using var image = new Builder()
+    .WithinDriver("docker", kernel)
+    .UseImage("feed:production", df => df
+        .FromFile("build/Dockerfile.prod")
+        .WithBuildContext(".")
+        .ToImage()
+        .BuildArguments("FEED_URL=x"))
+    .Build();
+```
+
 ### With Environment Variables
 
 ```csharp

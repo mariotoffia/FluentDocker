@@ -23,12 +23,14 @@ namespace FluentDocker.Tests.Integration.PodmanCliDriver
     protected static string DriverId => "podman";
     protected static DriverContext Context => new(DriverId);
 
-    protected const string TestImage = "alpine:latest";
-    protected const string NginxImage = "nginx:alpine";
+    protected const string TestImage = "docker.io/library/alpine:latest";
+    protected const string NginxImage = "docker.io/library/nginx:alpine";
 
     /// <summary>Label applied to all test-created containers for easy cleanup.</summary>
     protected const string TestLabelKey = "com.fluentdocker.test";
     protected const string TestLabelValue = "integration";
+
+    protected virtual bool AutoStartMachine => !OperatingSystem.IsLinux();
 
     public async ValueTask InitializeAsync()
     {
@@ -38,14 +40,20 @@ namespace FluentDocker.Tests.Integration.PodmanCliDriver
       }
 
       Kernel = await FluentDockerKernel.Create(NullLoggerFactory.Instance)
-          .WithPodmanCli(DriverId, d => d
-              .WithAutoStartMachine(c =>
+          .WithPodmanCli(DriverId, d =>
+          {
+            if (AutoStartMachine)
+            {
+              d.WithAutoStartMachine(c =>
               {
                 c.CreateIfNotExists = true;
                 c.InitCpus = 2;
                 c.InitMemoryMiB = 2048;
-              })
-              .AsDefault())
+              });
+            }
+
+            d.AsDefault();
+          })
           .BuildAsync();
     }
 
@@ -149,7 +157,7 @@ namespace FluentDocker.Tests.Integration.PodmanCliDriver
     {
       try
       {
-        var process = new Process
+        using var process = new Process
         {
           StartInfo = new ProcessStartInfo
           {

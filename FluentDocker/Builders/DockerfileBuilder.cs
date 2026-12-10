@@ -23,14 +23,15 @@ namespace FluentDocker.Builders
     private TemplateString _workingFolder;
     private TemplateString _buildContext;
     private string _lastContents;
-    private string _preparedDockerfileName;
 
     /// <summary>
     /// When an in-place build context is used (see <see cref="WithBuildContext"/>), this is
     /// the name of the existing Dockerfile relative to the build context, suitable for the
-    /// driver's <c>--file</c> argument. <c>null</c> for the default (rendered) build path.
+    /// Engine API context tar. <c>null</c> for the default (rendered) build path.
     /// </summary>
-    internal string PreparedDockerfileName => _preparedDockerfileName;
+    internal string PreparedDockerfileName { get; private set; }
+
+    internal string PreparedDockerfilePath { get; private set; }
 
     private bool IsInPlaceBuild =>
         _buildContext != null && !string.IsNullOrEmpty(_config.UseFile?.Rendered);
@@ -60,6 +61,9 @@ namespace FluentDocker.Builders
       if (IsInPlaceBuild)
         return PrepareInPlaceBuild();
 
+      PreparedDockerfileName = null;
+      PreparedDockerfilePath = null;
+
       await CopyToWorkDirAsync(_workingFolder).ConfigureAwait(false);
       RenderDockerfile(_workingFolder);
       return _workingFolder;
@@ -82,16 +86,19 @@ namespace FluentDocker.Builders
         throw new FluentDockerException(
             $"FromFile path '{dockerfilePath}' does not exist.");
 
-      // The Dockerfile must live inside the build context so docker/podman (and the
-      // Engine API context tarball) can reference it via --file relative to the context.
+      // The Engine API resolves the Dockerfile name from the root of the context tar.
       var fullContext = Path.GetFullPath(context);
       var fullDockerfile = Path.GetFullPath(dockerfilePath);
       var relative = Path.GetRelativePath(fullContext, fullDockerfile);
-      if (relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative))
+
+      if (relative == ".." ||
+          Path.IsPathRooted(relative) ||
+          relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
         throw new FluentDockerException(
             $"The Dockerfile '{fullDockerfile}' must reside inside the build context '{fullContext}'.");
 
-      _preparedDockerfileName = relative.Replace('\\', '/');
+      PreparedDockerfileName = relative.Replace(Path.DirectorySeparatorChar, '/');
+      PreparedDockerfilePath = fullDockerfile;
       _lastContents = File.ReadAllText(fullDockerfile);
       return fullContext;
     }

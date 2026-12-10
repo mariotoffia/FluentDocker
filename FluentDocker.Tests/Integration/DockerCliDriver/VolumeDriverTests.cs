@@ -153,6 +153,7 @@ namespace FluentDocker.Tests.Integration.DockerCliDriver
     }
 
     [Fact]
+    [Trait("Category", "WindowsEngineSmoke")]
     public async Task Create_WithLabels_CreatesVolumeWithLabels()
     {
       var volumeName = UniqueName("volume");

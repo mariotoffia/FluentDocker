@@ -12,6 +12,7 @@ namespace FluentDocker.Tests.Integration.DockerCliDriver
   public partial class SystemDriverTests : DockerDriverTestBase
   {
     [Fact]
+    [Trait("Category", "WindowsEngineSmoke")]
     public async Task GetVersion_ReturnsDockerVersion()
     {
       // Act
@@ -24,6 +25,7 @@ namespace FluentDocker.Tests.Integration.DockerCliDriver
     }
 
     [Fact]
+    [Trait("Category", "WindowsEngineSmoke")]
     public async Task GetInfo_ReturnsSystemInfo()
     {
       // Act
@@ -36,6 +38,7 @@ namespace FluentDocker.Tests.Integration.DockerCliDriver
     }
 
     [Fact]
+    [Trait("Category", "WindowsEngineSmoke")]
     public async Task Ping_ReturnsSuccess()
     {
       // Act

@@ -499,11 +499,19 @@ public class DatabaseTest : IAsyncDisposable
 }
 ```
 
-## Note on tmpfs Mounts
+## tmpfs mounts
 
-The v3 `IContainerBuilder` does not include a tmpfs mount method. If you need
-tmpfs mounts, configure them directly through Docker run flags or use a
-`docker-compose.yml` file via the Compose builder.
+Use `WithTmpfs` for temporary files on Linux containers. Pass mount options as the second argument.
+
+```csharp
+using var results = new Builder()
+    .WithinDriver("docker", kernel)
+    .UseContainer(c => c.UseImage("alpine")
+        .WithTmpfs("/scratch")
+        .WithTmpfs("/tmp", "rw,noexec,size=64m")
+        .WithCommand("sleep", "60"))
+    .Build();
+```
 
 ## Next Steps
 

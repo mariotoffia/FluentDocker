@@ -276,6 +276,9 @@ namespace FluentDocker.Drivers
     /// <summary>Dockerfile name (if not "Dockerfile").</summary>
     public string DockerfileName { get; set; }
 
+    // Local CLI clients resolve --file against the process working directory.
+    internal string InPlaceDockerfilePath { get; set; }
+
     /// <summary>Tags to apply to the built image.</summary>
     public List<string> Tags { get; set; } = [];
 

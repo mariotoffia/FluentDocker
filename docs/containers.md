@@ -71,6 +71,45 @@ await container.StopAsync();
 await container.StartAsync();
 ```
 
+Builder waits run during `BuildAsync()`, including when `ReuseIfExists()` selects a
+running or stopped container. A manual `StartAsync()` only starts the service.
+For a container with a published HTTP port, check readiness explicitly after a restart.
+
+```csharp
+using FluentDocker.Services.Extensions;
+
+await container.StartAsync(cancellationToken);
+if (!await container.WaitForPortAsync("80/tcp", cancellationToken: cancellationToken))
+    throw new TimeoutException("The published port did not open.");
+if (!await container.WaitForHttpAsync("80/tcp", "/health", cancellationToken: cancellationToken))
+    throw new TimeoutException("The health endpoint did not respond.");
+```
+
+To wait for a log entry from the current start, inspect the container after
+`StartAsync()` and pass its start time to the log stream. Use a bounded
+cancellation token when following logs.
+
+```csharp
+using System.Globalization;
+using FluentDocker.Drivers;
+using FluentDocker.Model.Drivers;
+
+var info = await container.InspectAsync(cancellationToken);
+var streams = container.Kernel.SysCtl<IStreamDriver>(container.DriverId);
+var logs = new StreamLogsConfig
+{
+    Since = info.State.StartedAt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
+    Follow = true
+};
+
+await foreach (var line in streams.StreamLogsAsync(
+    new DriverContext(container.DriverId), container.Id, logs, cancellationToken))
+{
+    if (line.Contains("ready", StringComparison.Ordinal))
+        break;
+}
+```
+
 ### Container States
 
 ```csharp

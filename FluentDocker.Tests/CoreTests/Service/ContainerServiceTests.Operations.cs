@@ -233,10 +233,13 @@ namespace FluentDocker.Tests.CoreTests.Service
       }
     }
 
-    [Fact]
+    [Theory]
+    [InlineData("CNT_001")]
+    [InlineData("CNT_008")]
     [Trait("Category", "Unit")]
-    public async Task KillAsync_DriverFailure_ThrowsDriverException()
+    public async Task KillAsync_DriverFailure_ThrowsDriverException(string code)
     {
+      var context = new FluentDocker.Model.Drivers.ErrorContext();
       var mockPack = new MockDriverPack();
       mockPack.ContainerDriver
           .Setup(d => d.KillAsync(
@@ -245,15 +248,19 @@ namespace FluentDocker.Tests.CoreTests.Service
               It.IsAny<string>(),
               It.IsAny<System.Threading.CancellationToken>()))
           .ReturnsAsync(FluentDocker.Model.Drivers.CommandResponse<FluentDocker.Model.Drivers.Unit>.Fail(
-              "no such container", "CONTAINER_KILL_FAILED"));
+              "kill failed", code, context));
 
       var kernel = await MockKernelBuilderExtensions.CreateWithMockDriverAsync("docker", mockPack);
       var service = new ContainerService(kernel, "docker", "test-container-123", "nginx:latest", "test-container");
 
       try
       {
-        await Assert.ThrowsAsync<FluentDocker.Common.DriverException>(
+        var error = await Assert.ThrowsAsync<FluentDocker.Common.DriverException>(
             () => service.KillAsync(cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.Equal(code, error.ErrorCode);
+        Assert.Same(context, error.Context);
+        Assert.Contains("kill failed", error.Message);
       }
       finally
       {

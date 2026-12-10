@@ -15,6 +15,56 @@ namespace FluentDocker.Tests.Integration.DockerCliDriver
   public class NetworkDriverTests : DockerDriverTestBase
   {
     [Fact]
+    public async Task UseNetwork_ReusesListedNetworkAndPreservesItUntilOwnerDisposes()
+    {
+      var ct = TestContext.Current.CancellationToken;
+      var name = $"fd-network-{Guid.NewGuid():N}";
+
+      var owner = await new FluentDocker.Builders.Builder()
+          .WithinDriver(DriverId, Kernel)
+          .UseNetwork(n => n.WithName(name).RemoveOnDispose())
+          .BuildAsync(cancellationToken: ct);
+      var ownedId = Assert.IsAssignableFrom<FluentDocker.Services.INetworkService>(Assert.Single(owner.All)).Id;
+
+      try
+      {
+        await using (owner)
+        {
+          var list = await NetworkDriver.ListAsync(Context, cancellationToken: ct);
+          Assert.True(list.Success, list.Error);
+
+          var listed = Assert.Single(list.Data, network => network.Name == name);
+          Assert.False(string.IsNullOrWhiteSpace(listed.Id));
+          Assert.Equal(ownedId, listed.Id);
+
+          await using (var borrower = await new FluentDocker.Builders.Builder()
+              .WithinDriver(DriverId, Kernel)
+              .UseNetwork(n => n.WithName(name))
+              .BuildAsync(cancellationToken: ct))
+          {
+            Assert.Equal(ownedId,
+                Assert.IsAssignableFrom<FluentDocker.Services.INetworkService>(Assert.Single(borrower.All)).Id);
+          }
+
+          var remaining = await NetworkDriver.InspectAsync(Context, ownedId, ct);
+          Assert.True(remaining.Success, remaining.Error);
+          Assert.Equal(ownedId, remaining.Data.Id);
+        }
+
+        var after = await NetworkDriver.ListAsync(Context, cancellationToken: ct);
+        Assert.True(after.Success, after.Error);
+        Assert.DoesNotContain(after.Data, network => network.Name == name);
+      }
+      finally
+      {
+        if ((await NetworkDriver.InspectAsync(Context, ownedId, CancellationToken.None)).Success)
+        {
+          await NetworkDriver.RemoveAsync(Context, ownedId, CancellationToken.None);
+        }
+      }
+    }
+
+    [Fact]
     public async Task List_ReturnsDefaultNetworks()
     {
       // Act

@@ -244,7 +244,7 @@ namespace FluentDocker.Tests.Integration.PodmanCliDriver
         await EnsureImageAsync(TestImage);
 
         // 2. Start a local registry container via Podman
-        registryId = await RunContainerAsync("registry:2",
+        registryId = await RunContainerAsync("docker.io/library/registry:2",
             new ContainerCreateConfig
             {
               PortBindings = new Dictionary<string, string>
@@ -307,7 +307,7 @@ namespace FluentDocker.Tests.Integration.PodmanCliDriver
       {
         await EnsureImageAsync(TestImage);
 
-        registryId = await RunContainerAsync("registry:2",
+        registryId = await RunContainerAsync("docker.io/library/registry:2",
             new ContainerCreateConfig
             {
               PortBindings = new Dictionary<string, string>

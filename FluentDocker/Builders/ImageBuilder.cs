@@ -297,6 +297,7 @@ namespace FluentDocker.Builders
       {
         BuildContext = buildContext,
         DockerfileName = _dockerfileBuilder.PreparedDockerfileName,
+        InPlaceDockerfilePath = _dockerfileBuilder.PreparedDockerfilePath,
         Tags = [.. _tags.Select(t => $"{_imageName}:{t}")],
         BuildArgs = _buildArgs,
         Labels = _labels,

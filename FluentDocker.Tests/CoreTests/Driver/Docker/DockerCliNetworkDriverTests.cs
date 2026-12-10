@@ -2,6 +2,11 @@ using System.Collections.Generic;
 using System.Text.Json;
 using FluentDocker.Common;
 using FluentDocker.Drivers;
+using FluentDocker.Drivers.Docker.Cli.Binary;
+using FluentDocker.Drivers.Docker.Cli.Components;
+using FluentDocker.Model.Common;
+using FluentDocker.Model.Drivers;
+using Moq;
 using Xunit;
 
 namespace FluentDocker.Tests.CoreTests.Driver.Docker
@@ -13,6 +18,35 @@ namespace FluentDocker.Tests.CoreTests.Driver.Docker
   [Trait("Category", "Unit")]
   public class DockerCliNetworkDriverTests
   {
+    [Fact]
+    public async Task List_MixedDockerRows_PreservesFullIdsFlagsAndLabels()
+    {
+      var resolver = new Mock<IBinaryResolver>();
+      resolver.Setup(r => r.Resolve("docker")).Returns(new DockerBinary(
+          AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "argv.exe" : "argv",
+          SudoMechanism.None, null, DockerBinaryType.DockerClient));
+
+      var driver = new DockerCliNetworkDriver(resolver.Object);
+      var context = new DriverContext();
+      driver.Initialize(context);
+
+      var response = await driver.ListAsync(context, cancellationToken: TestContext.Current.CancellationToken);
+
+      Assert.True(response.Success, response.Error);
+      var rows = response.Data;
+      Assert.Equal(2, rows.Count);
+      Assert.Equal("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", rows[0].Id);
+      Assert.Equal("shared", rows[0].Name);
+      Assert.False(rows[0].IPv6);
+      Assert.True(rows[0].Internal);
+      Assert.Equal("qa", rows[0].Labels["team"]);
+      Assert.Equal("test", rows[0].Labels["env"]);
+
+      Assert.True(rows[1].IPv6);
+      Assert.False(rows[1].Internal);
+      Assert.Equal("dev", rows[1].Labels["team"]);
+    }
+
     #region Network Create Args - Name Only
 
     [Fact]
@@ -478,7 +512,7 @@ namespace FluentDocker.Tests.CoreTests.Driver.Docker
     /// </summary>
     private static string BuildNetworkListFilterArgs(NetworkListFilter filter)
     {
-      var args = "network ls --format \"{{json .}}\"";
+      var args = "network ls --no-trunc --format \"{{json .}}\"";
 
       if (filter != null)
       {

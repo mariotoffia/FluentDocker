@@ -51,23 +51,21 @@ namespace FluentDocker.Builders
       var context = new DriverContext(_driverId);
 
       var listResult = await driver.ListAsync(context, null, cancellationToken).ConfigureAwait(false);
-      if (listResult.Success)
-      {
-        var existingNetwork = listResult.Data?.FirstOrDefault(n =>
-            string.Equals(n.Name, _name, StringComparison.OrdinalIgnoreCase));
+      if (!listResult.Success)
+        throw new DriverException($"Failed to list networks: {listResult.Error}",
+            listResult.ErrorCode, listResult.ErrorContext);
 
-        if (existingNetwork != null)
-        {
-          if (_removeOnDispose)
-          {
-            await driver.RemoveAsync(context, existingNetwork.Id, cancellationToken).ConfigureAwait(false);
-          }
-          else
-          {
-            return new Services.Impl.NetworkService(
-                _kernel, _driverId, existingNetwork.Id, _name, _removeOnDispose);
-          }
-        }
+      var existingNetwork = listResult.Data?.FirstOrDefault(n =>
+          string.Equals(n.Name, _name, StringComparison.Ordinal));
+
+      if (existingNetwork != null)
+      {
+        if (_removeOnDispose)
+          throw new InvalidOperationException(
+              $"Network '{_name}' already exists. RemoveOnDispose requires a new network.");
+
+        return new Services.Impl.NetworkService(
+            _kernel, _driverId, existingNetwork.Id, _name, false);
       }
 
       var config = new Drivers.NetworkCreateConfig

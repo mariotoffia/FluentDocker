@@ -229,18 +229,59 @@ namespace FluentDocker.Drivers.Docker.Api.Connection
       return (handler, "http://localhost");
     }
 
+    // Uri.AbsolutePath removes dot segments, including the "." server in Docker's
+    // canonical npipe:////./pipe/name. Validate the original path before decoding.
+    internal static (string Server, string Name) ParseNamedPipeEndpoint(Uri uri)
+    {
+      var endpoint = uri.OriginalString;
+      string[] prefixes =
+      [
+        "npipe:////./pipe/",
+        "npipe://./pipe/",
+        "npipe://localhost/pipe/",
+        "npipe:///pipe/",
+        "npipe://./"
+      ];
+
+      foreach (var prefix in prefixes)
+      {
+        if (!endpoint.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+          continue;
+
+        var name = Uri.UnescapeDataString(endpoint[prefix.Length..]);
+        if (!string.IsNullOrWhiteSpace(name) &&
+            name is not ("." or "..") &&
+            name.IndexOfAny(['/', '\\', ':', '?', '#', '\0']) < 0)
+          return (".", name);
+
+        throw new ArgumentException("Expected a nonempty local pipe name without path separators.", nameof(uri));
+      }
+
+      throw new ArgumentException("Only local named pipe endpoints are supported. Use npipe:////./pipe/<name>.", nameof(uri));
+    }
+
     private static (SocketsHttpHandler, string) CreateNamedPipeHandler(
         Uri uri, DockerApiConnectionConfig config)
     {
-      var pipeName = uri.AbsolutePath.TrimStart('/');
+      var (serverName, pipeName) = ParseNamedPipeEndpoint(uri);
+
       var handler = new SocketsHttpHandler
       {
         ConnectCallback = async (_, ct) =>
         {
           var pipe = new NamedPipeClientStream(
-                      ".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
-          await pipe.ConnectAsync((int)config.ConnectionTimeout.TotalMilliseconds, ct).ConfigureAwait(false);
-          return pipe;
+              serverName, pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+
+          try
+          {
+            await pipe.ConnectAsync((int)config.ConnectionTimeout.TotalMilliseconds, ct).ConfigureAwait(false);
+            return pipe;
+          }
+          catch
+          {
+            pipe.Dispose();
+            throw;
+          }
         },
         ConnectTimeout = config.ConnectionTimeout
       };
