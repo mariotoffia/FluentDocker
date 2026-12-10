@@ -126,6 +126,19 @@ var kernel = await FluentDockerKernel.Create()
     .BuildAsync();
 ```
 
+On Windows, select the named pipe for the Docker Desktop Linux engine explicitly.
+
+```csharp
+using var desktop = await FluentDockerKernel.Create(Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance)
+    .WithDockerApi("desktop", d => d
+        .AtHost("npipe:////./pipe/dockerDesktopLinuxEngine")
+        .AsDefault())
+    .BuildAsync();
+```
+
+Without `AtHost`, the Docker API driver uses the platform default
+(`npipe:////./pipe/docker_engine` on Windows).
+
 ### Multiple Kernel Instances
 
 Kernels are instantiable, not singletons:

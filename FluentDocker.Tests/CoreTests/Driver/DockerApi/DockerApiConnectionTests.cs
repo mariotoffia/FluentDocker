@@ -1,4 +1,5 @@
 using System;
+using System.IO.Pipes;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -126,6 +127,61 @@ namespace FluentDocker.Tests.CoreTests.Driver.DockerApi
     }
 
     #endregion
+
+    [Theory]
+    [InlineData("npipe:////./pipe/docker_engine", "docker_engine")]
+    [InlineData("npipe:////./pipe/dockerDesktopLinuxEngine", "dockerDesktopLinuxEngine")]
+    [InlineData("npipe://./pipe/dockerDesktopLinuxEngine", "dockerDesktopLinuxEngine")]
+    [InlineData("npipe://./dockerDesktopLinuxEngine", "dockerDesktopLinuxEngine")]
+    [InlineData("npipe://localhost/pipe/docker_engine", "docker_engine")]
+    [InlineData("npipe:///pipe/local%20pipe", "local pipe")]
+    public void NamedPipeEndpoint_NormalizesLocalUris(string host, string name)
+    {
+      var method = typeof(DockerApiConnection).GetMethod("ParseNamedPipeEndpoint",
+          BindingFlags.NonPublic | BindingFlags.Static);
+      Assert.NotNull(method);
+      Assert.Equal((".", name), Assert.IsType<(string, string)>(method.Invoke(null, [new Uri(host)])));
+    }
+
+    [Theory]
+    [InlineData("npipe:////./pipe/")]
+    [InlineData("npipe://./pipe/")]
+    [InlineData("npipe://./pipe/%20")]
+    [InlineData("npipe://./pipe/a%2Fb")]
+    [InlineData("npipe:////server/pipe/docker_engine")]
+    [InlineData("npipe://server/pipe/docker_engine")]
+    public void NamedPipeEndpoint_RejectsMissingOrAmbiguousName(string host)
+    {
+      var error = Assert.Throws<ArgumentException>(() =>
+          new DockerApiConnection(new DockerApiConnectionConfig { Host = host }));
+      Assert.Contains("pipe", error.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task PingAsync_CanonicalNamedPipe_ReachesLocalServer()
+    {
+      if (!OperatingSystem.IsWindows())
+        return;
+
+      var name = $"fd-{Guid.NewGuid():N}";
+      using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+      timeout.CancelAfter(TimeSpan.FromSeconds(5));
+      var ct = timeout.Token;
+      await using var server = new NamedPipeServerStream(name, PipeDirection.InOut, 1,
+          PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+      await using var connection = new DockerApiConnection(new DockerApiConnectionConfig
+      {
+        Host = $"npipe:////./pipe/{name}", ConnectionTimeout = TimeSpan.FromSeconds(2)
+      });
+
+      var ping = connection.PingAsync(ct);
+      await server.WaitForConnectionAsync(ct);
+      using var reader = new StreamReader(server, leaveOpen: true);
+      Assert.StartsWith("GET /_ping HTTP/", await reader.ReadLineAsync(ct));
+      while (await reader.ReadLineAsync(ct) is { Length: > 0 }) { }
+      await server.WriteAsync("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK"u8.ToArray(), ct);
+      Assert.True(await ping);
+    }
 
     #region PingAsync
 
