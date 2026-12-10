@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using FluentDocker.Drivers.Podman;
@@ -70,9 +71,22 @@ namespace FluentDocker.Tests.Integration.PodmanCliDriver
 
     #region Lifecycle (creates VMs — slow)
 
+    private static void RequireMachineProvider()
+    {
+      if (!OperatingSystem.IsLinux())
+        return;
+
+      var paths = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator);
+
+      if (!paths.Any(path => File.Exists(Path.Combine(path, "qemu-img"))))
+        throw new SkipException("Creating a Podman machine on Linux requires qemu-img.");
+    }
+
     [Fact]
     public async Task InitAndRemove_FullLifecycle()
     {
+      RequireMachineProvider();
+
       var machineName = UniqueName("fd-mach");
       try
       {
@@ -123,6 +137,8 @@ namespace FluentDocker.Tests.Integration.PodmanCliDriver
     [Fact]
     public async Task Set_OnInitedMachine_ChangesResources()
     {
+      RequireMachineProvider();
+
       var machineName = UniqueName("fd-set");
       try
       {

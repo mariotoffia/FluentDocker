@@ -20,7 +20,7 @@ metadata:
 spec:
   containers:
     - name: alpine
-      image: alpine:latest
+      image: docker.io/library/alpine:latest
       command: [""sleep"", ""300""]
 ";
 
